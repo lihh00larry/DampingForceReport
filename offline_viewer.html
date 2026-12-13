@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>零件测试 · 离线曲线分析</title>
+<style>
+/* ══════════════════════════════════════════════════════════════════
+   零件测试 · 离线曲线分析（offline_viewer.html）
+   自包含样式：本文件会被 build_offline.py 内联成单文件离线产物，
+   因此不使用任何外部 <link> 与 var(--token) —— 色值全部写字面量，
+   与 tokens.css 的取值逐一对齐，保证在线 / 离线观感一致。
+   色板：底 #f2f5f7 · 面板 #ffffff · 描边 #dde4ea · 主文字 #1b2027
+        次文字 #4f5963 · 三级 #656f7c · 强调 #0f7c6e / hover #0c6b5f
+        success #10602e / #eaf5ee · danger #9a1f18 / #fdf0ef
+        warning #8a4f06 / #fdf6e7
+   ══════════════════════════════════════════════════════════════════ */
+:root {
+  font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #1b2027;
+  background: #f2f5f7;
+  font-size: 14px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+/* 链接：用 --text-link 深青绿（8.2:1）而非品牌青绿本身，长文本里不飘 */
+a { color: #0b5c52; text-decoration: none; }
+a:hover { color: #0a574e; text-decoration: underline; }
+
+/* 页头：由原来的深蓝色改为白底 + 1px 冷灰分隔线（"像仪器而不是另一个产品"） */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid #dde4ea;
+  background: #ffffff;
+  color: #1b2027;
+}
+h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+header p { margin: 0; color: #4f5963; font-size: 13px; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid #a9d2c9;
+  border-radius: 4px;
+  background: #e8f3f0;
+  color: #0b5c52;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+main { max-width: 1800px; margin: 0 auto; padding: 16px 24px 40px; }
+
+.card {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid #dde4ea;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.toolbar { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+label.field { display: flex; flex-direction: column; gap: 4px; color: #4f5963; font-size: 12px; }
+
+/* 控件统一 32px。:where() 零特异性：这些基础声明必须能被 td input 等
+   页面级规则覆盖，否则单元格内的小输入框会被撑到 32px。 */
+select,
+input:where(:not([type=checkbox]):not([type=radio]):not([type=file])),
+button {
+  font: inherit;
+  font-size: 13px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #b9c3ce;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1b2027;
+}
+select { max-width: 360px; }
+input[type=search] { min-width: 220px; }
+button { cursor: pointer; white-space: nowrap; }
+button:hover { background: #f8fafb; border-color: #c6cfd8; }
+.primary { border-color: #0c6b5f; background: #0f7c6e; color: #ffffff; font-weight: 600; }
+.primary:hover { border-color: #0a574e; background: #0c6b5f; color: #ffffff; }
+.danger { border-color: #f2c0bc; background: #ffffff; color: #9a1f18; }
+.danger:hover { border-color: #f2c0bc; background: #fdf0ef; color: #9a1f18; }
+/* 禁用态不叠 opacity（双重衰减后彻底看不清），改用灰底灰字 */
+button:disabled {
+  background: #f0f3f6;
+  border-color: #dde4ea;
+  color: #909ba7;
+  cursor: not-allowed;
+}
+.spacer { flex: 1; }
+
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; flex-wrap: wrap; }
+.tabs button { color: #4f5963; }
+.tabs button.active {
+  border-color: #a9d2c9;
+  background: #e8f3f0;
+  color: #0b5c52;
+  font-weight: 600;
+}
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+.stat { padding: 12px 16px; border: 1px solid #dde4ea; border-radius: 8px; background: #ffffff; }
+.stat b {
+  display: block;
+  margin-bottom: 2px;
+  color: #1b2027;
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stat span, .hint { color: #656f7c; font-size: 13px; line-height: 1.6; }
+
+.split { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; }
+
+.parts {
+  height: 480px;
+  overflow: auto;
+  margin-top: 12px;
+  border: 1px solid #dde4ea;
+  border-radius: 4px;
+  background: #ffffff;
+}
+.part {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 8px;
+  border-bottom: 1px solid #eaeef1;
+  font-size: 12px;
+  cursor: pointer;
+}
+.part:hover { background: #f8fafb; }
+.part input { margin-top: 3px; }
+.part span { overflow-wrap: anywhere; }
+.part small { display: block; margin-top: 4px; color: #656f7c; }
+.part em { font-style: normal; color: #8a4f06; }
+.part.is-ng { border-left: 3px solid #b3261e; }
+
+.chart { height: 530px; min-width: 0; }
+h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+
+.checkrow { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.checkrow label { display: flex; align-items: center; gap: 5px; }
+
+/* 表格：行高 32px、单元格仅左右内边距 10px、只用横向分隔线 */
+.tablewrap {
+  overflow: auto;
+  max-height: 520px;
+  margin-top: 12px;
+  border: 1px solid #dde4ea;
+  border-radius: 4px;
+  background: #ffffff;
+}
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 34px;
+  background: #f0f3f6;
+  color: #4f5963;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+td, th {
+  height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid #eaeef1;
+  vertical-align: middle;
+}
+td:first-child { background: #fafbfc; color: #656f7c; }
+
+/* 单元格内联编辑器：默认无边框，hover / focus 才显出可编辑 */
+td input {
+  min-width: 90px;
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #1b2027;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+td input:hover, td input:focus {
+  border-color: #0f7c6e;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(15, 124, 110, .2);
+}
+td.changed { background: #fdf6e7; }
+td.changed input { border-color: #ecd39a; background: #fdf6e7; }
+.changed-legend { color: #8a4f06; }
+
+/* 已核验列结构的唯一一处右对齐：#productSummary 第 3–10 列
+   （四点记录 / 零件数 / OK / NG / 无效 / 合格率 / PQ 记录 / PQ 零件数），
+   列序来自 offline_viewer.js 的 productRows()；第 2 列是长文本、第 11 列是
+   "a / b / c" 串，均保持左对齐。 */
+#productSummary td:nth-child(n+3):nth-child(-n+10),
+#productSummary th:nth-child(n+3):nth-child(-n+10) { text-align: right; }
+
+.pagination { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+.notice {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid #bcd2f0;
+  border-radius: 4px;
+  background: #eef4fc;
+  box-shadow: inset 3px 0 0 #164e94;
+  color: #164e94;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.notice.error {
+  border-color: #f2c0bc;
+  background: #fdf0ef;
+  box-shadow: inset 3px 0 0 #b3261e;
+  color: #9a1f18;
+}
+.notice.success {
+  border-color: #b3d9c1;
+  background: #eaf5ee;
+  box-shadow: inset 3px 0 0 #157f3d;
+  color: #10602e;
+}
+
+[hidden] { display: none !important; }
+
+details { margin-top: 14px; }
+summary { cursor: pointer; color: #4f5963; font-size: 13px; font-weight: 600; }
+
+.footer { padding: 10px; color: #656f7c; font-size: 12px; text-align: center; }
+.table-title { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tag {
+  padding: 1px 6px;
+  border: 1px solid #dde4ea;
+  border-radius: 4px;
+  background: #f0f3f6;
+  color: #4f5963;
+  font-size: 11px;
+}
+#partCount { color: #656f7c; font-size: 12px; }
+#plotStatus { min-height: 20px; }
+#changesTable td { white-space: normal; overflow-wrap: anywhere; max-width: 320px; }
+input[type=checkbox] { accent-color: #0f7c6e; }
+.mobile-note { margin-top: 6px; }
+#exportBook { max-width: 350px; }
+
+#productSummary td:nth-child(2) { white-space: normal; min-width: 260px; max-width: 380px; }
+#chartPanels h3 { margin: 18px 0 0; color: #4f5963; font-size: 14px; font-weight: 600; }
+
+.part-group { margin-bottom: 14px; border: 1px solid #dde4ea; border-radius: 4px; }
+.part-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 4px 4px 0 0;
+  background: #f0f3f6;
+  color: #4f5963;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.part-group .part { margin: 0 4px; }
+
+.field textarea {
+  width: 340px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #b9c3ce;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1b2027;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+/* 响应式：900 为既有断点（保留原语义），1023 / 767 与 tokens 三档对齐 */
+@media (max-width: 1023px) {
+  main { padding: 16px 16px 32px; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .parts { height: 220px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  select { max-width: 100%; }
+  .toolbar > * { max-width: 100%; }
+}
+@media (max-width: 900px) {
+  main { padding: 12px; }
+  .split { grid-template-columns: 1fr; }
+  .parts { height: 180px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  header { padding: 12px 16px; align-items: start; }
+  .chart { height: 440px; }
+  select { max-width: 100%; }
+  .toolbar > * { max-width: 100%; }
+}
+@media (max-width: 767px) {
+  header { flex-direction: column; align-items: flex-start; gap: 8px; }
+  h1 { font-size: 18px; }
+  .field textarea { width: 100%; }
+}
+</style>
+<style>.notice.warning{border-color:#e4c47d;background:#fff8e6;color:#805b16}#importDetailsBody{max-height:240px;overflow:auto;overflow-wrap:anywhere}#importDetails summary{white-space:normal}</style>
+</head>
+<body>
+<header><div><h1>零件测试 · 离线曲线分析</h1><p>测量上下限 / 流量—压力 · 数据查看、修订与追溯 · __APP_VERSION__</p></div><div class="badge">本地运行 · 无需联网</div></header>
+<main>
+<a id="mainProgramLink" hidden href="/select_mode">← 返回主程序模块选择</a>
+<p class="hint">兼容单表多电流 PQ：九列表头中 A:C 前置通道仅在原始表保留，D/E、F/G、H/I 分别为电流1、电流2、电流3；实际 mA 未知，不推测对应值。请先解压 RAR/ZIP，再选择 PQ 文件夹导入。</p>
+<div id="message" class="notice" role="status" hidden></div>
+<details id="importDetails" class="card" hidden><summary id="importDetailsSummary">导入详情</summary><div id="importDetailsBody"></div></details>
+<section class="card"><h2>PQ流量数据分析 · 数据导入</h2><div class="toolbar"><button id="uploadFiles" class="primary" disabled>追加四点文件 / 旧格式 Excel（可多选）</button><button id="uploadFolder" disabled>追加 PQ 曲线文件夹（含全部子文件夹）</button><button id="clearData" class="danger" disabled>清空当前全部数据</button><button id="saveWorkspace" disabled>保存当前完整离线 HTML</button><input id="excelFiles" type="file" accept=".xlsx" multiple hidden><input id="excelFolder" type="file" multiple webkitdirectory directory hidden></div><p class="hint">先后顺序不限：选择四点 Excel，再选择包含唯一码子文件夹的 PQ 上级目录（例如 261027）。程序遍历全部子文件夹，数字目录名为测试唯一码，文件名为工位，电流表名如 1900mA；F* 为流量、P* 为压力。跳过“跑合”、PQ 空表、~$ 锁定文件及非 .xlsx 文件。按完整唯一码精确关联，不将同二维码的不同测试混在一起；旧 XXXX-Y 表仍兼容。追加不删除已有数据或修改，同名文件独立追加，不去重。清空不删除磁盘文件。仅支持未加密 .xlsx；重要数据请保存完整离线 HTML。</p><p id="uploadStatus" class="hint" role="status">正在恢复本地数据…</p></section>
+<div class="stats"><div class="stat"><b id="bookCount">—</b><span>已载入 Excel 文件</span></div><div class="stat"><b id="summaryCount">—</b><span>四点测量记录</span></div><div class="stat"><b id="pqCount">—</b><span>PQ 测量记录（工位文件 / 旧格式表）</span></div><div class="stat"><b id="editCount">0</b><span>已修改单元格</span></div></div>
+<section class="card"><h2>按四点上下限区分产品 · 全部数据汇总</h2><p class="hint">四个项目的上下限数值组合相同，归为同一产品（不按文件或类型名称拆分）。缺失上下限单独列出；仅凭编号不能唯一确定产品的流量—压力记录单独待确认，不重复计入产品统计。点击“查看”筛选产品。</p><div class="tablewrap"><table id="productSummary"></table></div></section>
+<section class="card">
+<div class="tabs" role="tablist"><button id="summaryTab" class="active" role="tab" aria-selected="true">四点测量 / 上下限</button><button id="pqTab" role="tab" aria-selected="false">流量—压力 / 三电流</button></div>
+<div class="toolbar">
+<label class="field">源文件<select id="fileFilter"></select></label>
+<label class="field">产品 / 上下限组合<select id="productFilter"></select></label>
+<label class="field">零件 / 二维码 / 唯一码 / 工位（支持批量）<textarea id="search" rows="3" placeholder="逗号、换行或制表符分隔，任意一项匹配即显示；4 位编号仍精确匹配"></textarea></label>
+<label class="field" id="resultField">当前四点判定<select id="resultFilter"><option value="">全部</option><option value="OK">全部合格</option><option value="NG">至少一点超限</option><option value="INVALID">数据不完整</option></select></label>
+<label><input id="modifiedFilter" type="checkbox"> 仅看已修改</label>
+<button id="clearFilters">清空筛选</button>
+</div>
+<div class="toolbar" style="margin-top:12px"><button id="pinSearch" disabled>固定本次搜索结果</button><button id="clearPinned" disabled>清除全部固定（0）</button><span id="pinInfo" class="hint"></span></div>
+<div class="toolbar" style="margin-top:12px"><button id="showRelated">查看所选零件的关联流量—压力</button><button id="clearRelation" hidden>取消零件关联筛选</button><span id="relationInfo" class="hint"></span></div>
+<div class="checkrow" id="currents" hidden><span>电流：</span><label><input type="checkbox" value="1900" checked>1900 mA</label><label><input type="checkbox" value="1100" checked>1100 mA</label><label><input type="checkbox" value="0" checked>0 mA</label></div>
+</section>
+<p class="hint local-agent-hint">加密 Excel：检测到 DLP 文件时会自动连接本机解密助手（127.0.0.1:5123）。请先从主程序模块选择页下载并启动 <strong>start-agent.cmd</strong>；未加密 Excel 的读取方式不变。</p>
+<div class="split">
+<aside class="card"><h2>合并选择列表 <span id="partCount"></span></h2><div class="toolbar"><button id="selectAll">全选</button><button id="selectNone">取消全选</button></div><label class="checkrow"><input id="toggleAll" type="checkbox"> 全选 / 取消全选（当前筛选结果）</label><p class="hint">完整二维码识别同一零件，唯一码识别一次测试；工位文件的多个电流表合为一条 PQ 记录，严格按唯一码关联四点测试。未匹配不按后四位猜测。旧 XXXX-Y 表仍按后四位关联；Y 为原表测次。同类数据跨文件合并、不去重、不平均，按上下限产品分组绘图。</p><div id="parts" class="parts"></div></aside>
+<section class="card"><h2 id="chartTitle">四点测量值与上下限</h2><div id="chartPanels"></div><div id="plotStatus" class="hint"></div><div class="hint">不同产品各自成图，不混用上下限。拖拽框选缩放 · 滚轮缩放 · 双击复位 · 工具栏可导出 PNG。图例已隐藏，通过左侧分产品列表选择曲线，悬停查看对应零件和数值。四点图的横轴为测试项目；流量—压力曲线按原始采集顺序连接。</div></section>
+</div>
+<section class="card">
+<div class="table-title"><h2>原始数据</h2><span class="tag">直接编辑单元格，失焦或 Enter 生效</span><span class="changed-legend">黄色 = 与原始 Excel 不同；悬停查看原值</span></div>
+<div class="toolbar">
+<label class="field">数据范围<select id="tableScope"><option value="merged">当前类别合并数据</option><option value="source">单个原始工作表</option></select></label>
+<label class="field">工作簿<select id="tableBook"></select></label><label class="field">工作表<select id="tableSheet"></select></label>
+<label><input id="selectedRows" type="checkbox"> 仅显示图中选中记录</label><label><input id="changedRows" type="checkbox"> 仅显示修改行</label>
+<label class="field">每页行数<select id="pageSize"><option>50</option><option>100</option><option>200</option></select></label>
+</div>
+<p id="tableInfo" class="hint"></p><div id="rawTable" class="tablewrap"></div>
+<div class="pagination"><button id="prevPage">上一页</button><span id="pageInfo"></span><button id="nextPage">下一页</button><label>跳转页 <input id="pageJump" type="number" min="1" value="1" style="width:80px"></label><button id="jumpPage">跳转</button><button id="restoreCell">还原最后一次编辑</button></div>
+</section>
+<section class="card">
+<h2>导出与修订记录</h2>
+<div class="toolbar"><button class="primary" id="exportMerged">导出当前合并数据 Excel</button><label class="field">原工作簿<select id="exportBook"></select></label><button id="exportXlsx">导出原工作簿修订版</button><button id="exportCsv">导出当前表 CSV</button><button id="exportJson">备份全部修改 JSON</button><button id="importJson">恢复修改备份</button><input id="backupFile" type="file" accept=".json,application/json" hidden><span class="spacer"></span><button class="danger" id="resetAll">清除全部修改</button></div>
+<p class="hint">合并 Excel / 当前表 CSV 导出当前筛选和选中条件下全部行，不受分页限制；合并 Excel 附全部产品汇总及全部修改记录。原工作簿修订版保留该工作簿的全部数据，不受筛选影响。Excel 黄色单元格标记修订。导出重建数据表，不保留原排版、公式和图形；原文件不会被覆盖。日期按原始文本保留；原结果列不会自动改写，当前判定根据当前测量值与上下限计算。</p>
+<p id="storageStatus" class="hint"></p>
+<details><summary id="changeSummary">修改记录（0）</summary><div class="tablewrap"><table id="changesTable"></table></div></details>
+</section>
+<div class="footer">所有计算均在当前电脑浏览器内完成 · 数据及绘图库已内嵌 · 无后台服务、无外部请求</div>
+</main>
+<script>/*__PLOTLY__*/</script>
+<script id="embeddedData" type="application/json">{"__DATA__":true}</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

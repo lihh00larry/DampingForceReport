@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>选择数据类型</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+    <!-- tokens.css 最后加载：通用组件全部由它接管，页面特有布局留在 styles.css -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}" />
+    <script src="{{ url_for('static', filename='local-decrypt.js') }}"></script>
+  </head>
+  <body>
+    <main class="mode-select-page">
+      <header class="app-header">
+        <h1>阻尼力可视化工具 <span class="badge">Web 版</span></h1>
+        <p>先选择需要处理的数据来源，再进入分析页面。</p>
+        <div class="version-tag">版本：{{ app_version }}</div>
+      </header>
+
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <div class="alerts">
+            {% for msg in messages %}
+              <div class="alert">{{ msg }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <!-- ─── 首屏第一落点：模式入口网格（每张卡片内最多 1 个主按钮） ─── -->
+      <section class="mode-grid">
+        <article class="card mode-card">
+          <h3 class="card__title mode-card__title">GOLD MES · 智能数据工作台</h3>
+          <p class="card__body">独立登录、只读查询与导出、A2A 助手、清理转换、版本化看板与数据检查。</p>
+          <p class="hint">与现有分析模块隔离；发布后固定规则，刷新最新数据。</p>
+          <div class="card__footer">
+            <a class="btn-primary" href="{{ url_for('mes.index') }}">进入智能数据工作台</a>
+          </div>
+        </article>
+        {% for key, meta in modes.items() %}
+        <article class="card mode-card{% if current_mode == key %} is-current{% endif %}">
+          <h3 class="card__title mode-card__title">
+            <span>{{ meta.label }}</span>
+            {% if current_mode == key %}<span class="mode-current badge badge--neutral">当前已选择</span>{% endif %}
+          </h3>
+          <p class="card__body">{{ meta.desc }}</p>
+          <p class="hint">{{ meta.upload_hint }}</p>
+          <div class="card__footer">
+            <form action="{{ url_for('set_mode') }}" method="post">
+              <input type="hidden" name="analysis_mode" value="{{ key }}" />
+              <button type="submit" class="btn-primary">进入 · {{ meta.label }}</button>
+            </form>
+          </div>
+        </article>
+        {% endfor %}
+      </section>
+
+      <!-- ─── 低频入口：加密 Excel（DLP）支持，整块降为折叠区（默认收起） ───
+           全部原文案一字未删：文件头说明 / 三个下载链接 / 127.0.0.1:5123 / 存放与双击提示。
+           状态行留在 details 之外，让用户不展开也能一眼看到助手是否可用。 -->
+      <details class="decrypt-agent-panel">
+        <summary>加密文件（DLP）打不开？→ 本地解密助手</summary>
+        <p>选择文件时若检测到 DLP 加密（文件头 <code>87 7D 1C</code>），程序会先调用使用者电脑上的 Excel/WPS 解密，再正常导入。未加密文件不受影响。</p>
+        <div class="mode-switch-row">
+          <a class="btn btn-sm" download href="{{ url_for('static', filename='local-agent/start-agent.cmd') }}">下载启动脚本</a>
+          <a class="btn btn-sm" download href="{{ url_for('static', filename='local-agent/agent.ps1') }}">下载 agent.ps1</a>
+          <a class="btn btn-sm" download href="{{ url_for('static', filename='local-agent/README.txt') }}">查看安装说明</a>
+        </div>
+        <p class="upload-hint">请将两个脚本放在同一文件夹，双击 <strong>start-agent.cmd</strong> 并保持窗口打开。助手仅监听 <code>127.0.0.1:5123</code>。</p>
+      </details>
+      <p id="local-agent-status" role="status" aria-live="polite">本地解密助手状态：正在检测……</p>
+
+      <script>
+        (function () {
+          var output = document.getElementById("local-agent-status");
+          if (!output || !window.LocalFileDecrypt) return;
+          window.LocalFileDecrypt.ping().then(function (result) {
+            output.textContent = result.ok
+              ? "本地解密助手状态：已连接" + (result.engine ? "（" + result.engine + "）" : "")
+              : "本地解密助手状态：未启动。仅在读取加密 Excel 时需要启动。";
+          });
+        })();
+      </script>
+    </main>
+  </body>
+</html>

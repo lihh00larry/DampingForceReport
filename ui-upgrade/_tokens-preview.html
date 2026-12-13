@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>tokens 预览</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+body{padding:20px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mes-layout{width:auto;padding:0}
+</style>
+</head>
+<body class="mes-layout">
+<div class="wrap">
+
+  <header class="app-header">
+    <h1>阻尼力可视化工具 <span class="badge">Web 版</span></h1>
+    <p>上传数据文件并生成图表与报告 · v1.2.3</p>
+  </header>
+
+  <nav class="tabs-nav">
+    <button class="tab-btn active">主视图</button>
+    <button class="tab-btn">特征曲线</button>
+    <button class="tab-btn">数据表格</button>
+  </nav>
+
+  <section class="panel tab-panel">
+    <h2>按钮三档落差</h2>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn btn-primary">开始分析</button>
+      <button class="btn btn-secondary">追加到当前分析</button>
+      <button class="btn btn-ghost">刷新当前图表</button>
+      <button class="btn btn-danger">清除全部</button>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn btn-primary" disabled>导出</button>
+      <button class="btn btn-secondary" disabled>引用</button>
+      <button class="btn btn-primary" aria-busy="true" disabled>读取 MES 中</button>
+      <button class="btn btn-secondary" aria-busy="true" disabled>导出中</button>
+      <button class="btn btn-sm btn-secondary">上一页</button>
+      <button class="btn btn-sm btn-ghost">下一页</button>
+    </div>
+    <p class="hint">hint 层：13px / --text-tertiary，与正文 14px 拉开一档。超过 50000 行明确拒绝，不用截断数据拼接曲线。</p>
+  </section>
+
+  <section class="panel">
+    <h2>字段组织</h2>
+    <div class="field-group">
+      <span class="field-group__title">筛选条件</span>
+      <div class="field-row">
+        <label class="field field-w-md"><span class="field-label">图纸号（精确）</span><input value="TXZ-W94-001"></label>
+        <label class="field field-w-sm"><span class="field-label">设备</span><select><option>全部</option></select></label>
+        <label class="field field-w-sm"><span class="field-label">重复测试</span><select><option>最新测试</option></select></label>
+        <label class="field"><input type="checkbox" checked> 每 60 秒刷新</label>
+      </div>
+    </div>
+    <div class="row"><button class="btn btn-primary">读取 MES 并生成看板</button><button class="btn btn-secondary">导出当前标准表</button></div>
+  </section>
+
+  <div class="notice">成功读取 128 行，已生成示功曲线。</div>
+  <div class="notice error">错误：当前筛选范围内没有记录。</div>
+
+  <section class="panel" style="padding:0">
+    <div class="table-scroll" style="border:0;border-radius:0">
+      <table class="table">
+        <thead><tr><th>单品码</th><th>设备</th><th>速度点数</th><th style="text-align:right">复原力 N</th><th style="text-align:right">压缩力 N</th><th>判定</th></tr></thead>
+        <tbody>
+          <tr><td>SN-20241108-001</td><td>D01</td><td>12</td><td style="text-align:right">1240.5000</td><td style="text-align:right">-860.2500</td><td class="good">合格</td></tr>
+          <tr><td>SN-20241108-002</td><td>D01</td><td>12</td><td style="text-align:right">1180.0000</td><td style="text-align:right">-902.7500</td><td class="good">合格</td></tr>
+          <tr class="bad"><td>SN-20241108-003</td><td>D02</td><td>12</td><td style="text-align:right">980.0000</td><td style="text-align:right">-1180.0000</td><td class="bad">不合格</td></tr>
+          <tr><td>SN-20241108-004</td><td>D02</td><td>11</td><td style="text-align:right">1305.7500</td><td style="text-align:right">-845.0000</td><td class="good">合格</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>折叠与提示</h2>
+    <details>
+      <summary>当前阶段规则格式与约束</summary>
+      <pre>{
+  "source": "GED_VIEW_TZX_W94",
+  "dedupe": ["drawing", "barcode", "event", "group"]
+}</pre>
+    </details>
+    <details>
+      <summary>标准化检查、重复测试与溯源</summary>
+      <p class="hint">空值不补零，冲突点不连线。</p>
+    </details>
+  </section>
+
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start">
+    <section class="panel"><h2>主区（1fr）</h2><p>说明性正文 14px，主文字色。这里是数据区，表格与图表吃掉剩余高度。</p></section>
+    <aside class="panel agent-panel">
+      <h2><span class="status-dot status-dot--success"></span>iAIP · A2A 助手</h2>
+      <div id="chat">
+        <div class="chat-message user">按机台汇总数量，再画柱状图。</div>
+        <div class="chat-message assistant">已生成建议：按 D01/D02 分组统计，共 128 条记录。请审核后应用。</div>
+        <div class="chat-message system">作用域：处理转化</div>
+      </div>
+      <div id="chatForm">
+        <textarea placeholder="例如：按机台汇总数量，再画柱状图。" rows="3"></textarea>
+        <div id="chatDrop" tabindex="0">可把文件拖到此处</div>
+        <button class="btn btn-primary">发送</button>
+      </div>
+    </aside>
+  </div>
+
+</div>
+</body>
+</html>

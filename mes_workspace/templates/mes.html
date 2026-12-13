@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GOLD MES · 智能数据工作台</title>
+  <!-- 加载顺序固定：styles(旧) → workspace(MES 页) → tokens(设计令牌)。
+       · tokens 必须排在 styles 之后：body 的 --surface-app 底色要盖掉
+         styles.css 里硬编码的米黄径向渐变，否则新配色不生效。
+       · tokens 排最后（01-visual §9.1 与 check-contract CSS-1 均要求此序）：
+         它的过渡兼容层用 ID 级选择器重绑旧规则，必须最后加载才能生效。
+       · workspace.css 因此不能依赖"后加载"取胜，所有需要压过 tokens 的规则
+         都已显式提高特异性（见该文件各条注释），换序也不会破相。 -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <link rel="stylesheet" href="{{ url_for('mes.static', filename='workspace.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
+  <script defer src="{{ url_for('static', filename='plotly.js') }}"></script>
+  <script defer src="{{ url_for('mes.static', filename='workspace.js') }}"></script>
+</head>
+<body>
+<a class="skip-link" href="#workspace">跳到主内容</a>
+<main class="mes-layout">
+  <header class="app-header mes-row">
+    <div class="header-identity">
+      <h1>GOLD MES <span class="badge badge--neutral">智能数据工作台</span></h1>
+      <p>只读数据 · 可审核 Agent 建议 · 草稿验证 · 固化发布 · 最新数据</p>
+    </div>
+    <div class="actions header-actions">
+      <a class="header-link" href="{{ url_for('select_mode') }}">返回主程序</a>
+      <span class="who"><span class="who-label">账号：</span><span id="identity"></span></span>
+      <button id="passwordToggle" type="button" hidden>修改密码</button>
+      <button id="logout" type="button" hidden>退出登录</button>
+    </div>
+  </header>
+
+  <!-- 提示条：参与文档流（不 sticky），改用 scrollIntoView 保证错误可见 -->
+  <div id="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
+  <section id="loginPanel" class="panel narrow auth-panel">
+    <h2>独立模块登录</h2>
+    <p>本模块使用独立账号体系与只读数据源；登录后进入工作台。</p>
+    <form id="loginForm" class="auth-form">
+      <label>用户名<input id="username" autocomplete="username" required maxlength="64"></label>
+      <label>密码<input id="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <button class="btn-primary btn-lg btn-block" type="submit" disabled>登录</button>
+    </form>
+  </section>
+
+  <section id="passwordPanel" class="panel narrow auth-panel" hidden>
+    <h2>修改密码</h2>
+    <form id="passwordForm" class="auth-form">
+      <label>原密码<input id="oldPassword" type="password" autocomplete="current-password" required></label>
+      <label>新密码<input id="newPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><span class="field-hint">至少 10 个字符</span></label>
+      <label>确认新密码<input id="newPassword2" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><span class="field-hint">两次输入必须一致</span></label>
+      <button class="btn-primary btn-lg btn-block">保存新密码</button>
+    </form>
+    <p class="hint hint-warn">修改后所有旧会话失效，需要重新登录。</p>
+  </section>
+
+  <div id="workspace" hidden>
+    <nav class="mes-tabs" aria-label="工作台模块">
+      <button data-tab="queryPanel" type="button" aria-controls="queryPanel">数据查询与导出</button>
+      <button data-tab="pipelinePanel" type="button" aria-controls="pipelinePanel">流水线设计</button>
+      <button data-tab="publishedPanel" type="button" aria-controls="publishedPanel">已发布看板</button>
+      <button data-tab="adminPanel" type="button" class="admin-only" aria-controls="adminPanel">管理与连接配置</button>
+    </nav>
+
+    <div class="mes-workbench">
+      <div class="mes-main">
+
+        <!-- ═══ 示功面板 ═══════════════════════════════════════════════════
+             归属「已发布看板」：workspace.js 顶层把它 append 进 #publishedForceHost。
+             这里不得加 .tab-panel / data-tab，也不得用 details 或 hidden 外壳包住。 -->
+        <section id="forcePanel" class="panel" hidden>
+          <h2>减振器示功 · Force vs. Speed</h2>
+          <p>数据源 GED_VIEW_TZX_W94 · 视图仅含最近 7 天。本面板的筛选只影响<strong>本次读取</strong>，不修改已发布规则。</p>
+          <form id="forceForm" class="force-form">
+            <div class="field-group">
+              <div class="group-head">
+                <h3 class="field-group__title">读取范围</h3>
+                <button type="button" id="forceLoadSamples">刷新样本列表</button>
+              </div>
+              <div class="field-row">
+                <label class="field field-w-md">近期产品样本<select id="forceSamples"><option value="">加载后选择</option></select></label>
+                <label class="field field-w-md">图纸号（精确）<input id="forceDrawingFilter" maxlength="255"></label>
+                <label class="field field-w-md">设备（精确）<input id="forceDevice" maxlength="255"></label>
+                <label class="field">开始时间<input id="forceStart" type="datetime-local"></label>
+                <label class="field">结束时间（不含）<input id="forceEnd" type="datetime-local"></label>
+              </div>
+              <label class="label-block">单品码（每行一个，精确匹配，最多 20 个）<textarea id="forceBarcodes" rows="2"></textarea></label>
+            </div>
+            <div class="field-group">
+              <h3 class="field-group__title">读取策略</h3>
+              <div class="field-row">
+                <label class="field field-w-lg">重复测试<select id="forceRetests"><option value="latest">每个产品/设备的最新测试</option><option value="all">保留全部测试事件</option></select></label>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn-primary btn-lg">按以上筛选读取</button>
+            </div>
+            <div class="field-group">
+              <div class="group-head">
+                <h3 class="field-group__title">查看与导出</h3>
+                <div class="group-head__actions">
+                  <button type="button" id="forceExport">导出当前标准表</button>
+                  <button type="button" id="forceReference">引用本次成果到助手</button>
+                </div>
+              </div>
+              <div class="field-row">
+                <label class="field field-w-md">查看图纸分组<select id="forceDrawing"></select></label>
+                <label class="field field-w-xs">电流<select id="forceCurrent"></select></label>
+                <label class="field field-w-md">产品<select id="forceProduct"></select></label>
+              </div>
+            </div>
+          </form>
+
+          <div class="result-head">
+            <span class="result-title">读取结果</span>
+            <span class="result-meta">实线=实测，虚线=上下限；复原力为正，压缩力为负。</span>
+          </div>
+          <p id="forceSummary" class="result-status" aria-live="polite">按筛选范围读取完整参数行。</p>
+          <div id="forcePlot" class="force-plot" role="img" aria-label="示功曲线：Force vs. Speed，具体数值见下方标准表"></div>
+          <details class="rule-details">
+            <summary>曲线、单位与断点规则</summary>
+            <p>实线=实测，虚线=上下限；复原力为正，压缩力为负。速度始终为正。</p>
+            <p>空值不补零，冲突点不连线。标准和实测都保留 MES 原单位；“第几速”只用于关联标准，X 轴取实测名称括号内的速度。</p>
+            <p>表格前 3 列为标识（单品码 / 设备 / 电流）；悬停单元格可看该点的下限、上限与 MES 判定，完整判定在「标准化检查」中。</p>
+          </details>
+          <div id="forceTable" class="table-scroll" role="region" aria-label="示功标准表"></div>
+          <details>
+            <summary>标准化检查、重复测试与溯源</summary>
+            <div id="forceWarnings"></div>
+          </details>
+          <details>
+            <summary>数据源与读取口径</summary>
+            <p>GOLD MES / GED_VIEW_TZX_W94 · 整行去重 → 图纸号 / 单品码 / 测试事件 / Group。视图本身仅包含最近 7 天。</p>
+            <p>按筛选范围读取完整参数行；超过 50000 行明确拒绝，不用截断数据拼接曲线。</p>
+            <p>“重复测试”选择“保留全部测试事件”时，同一产品/设备的多次测试都会进入表格与曲线，用 Group 与测试事件 ID 区分。</p>
+          </details>
+        </section>
+
+        <!-- ═══ 数据查询与导出 ═════════════════════════════════════════════ -->
+        <section id="queryPanel" class="panel tab-panel">
+          <h2>只读查询</h2>
+          <p id="connectionStatus" aria-live="polite"></p>
+          <div class="mes-query">
+            <aside class="query-side">
+              <label class="label-block">搜索已授权表/视图<input id="tableSearch" placeholder="输入表名"></label>
+              <select id="tables" size="9" aria-label="已授权表或视图"></select>
+              <div class="side-actions">
+                <button id="loadColumns">查看字段</button>
+                <button id="useTable">填入查询</button>
+              </div>
+            </aside>
+            <div class="query-main">
+              <label class="label-block">Oracle 11g SQL<textarea id="sql" rows="10" spellcheck="false"></textarea></label>
+              <div class="query-actions">
+                <label class="field field-w-xs">预览行数<input id="queryLimit" type="number" min="1" max="50000" value="200"></label>
+                <button id="runQuery" class="btn-primary btn-lg">执行只读查询</button>
+                <button id="exportQuery">导出 CSV（最多 50000 行）</button>
+                <button id="sqlAssistant">交给 SQL 助手</button>
+              </div>
+              <p class="hint">仅可查询白名单对象；预览会标注截断。导出 CSV 会按当前 SQL 重新执行，与「预览行数」无关，最多 50000 行。</p>
+            </div>
+          </div>
+          <div class="result-head">
+            <span class="result-title">查询结果</span>
+            <span id="querySummary" class="result-meta" aria-live="polite"></span>
+          </div>
+          <div id="queryResult" class="table-scroll" role="region" aria-label="查询结果"></div>
+          <div class="result-head">
+            <span class="result-title">字段列表</span>
+            <span class="result-meta">在左侧选择表后点「查看字段」</span>
+          </div>
+          <div id="columnResult" class="table-scroll" role="region" aria-label="字段列表"></div>
+          <details class="rule-details">
+            <summary>规则与限制（白名单、截断、导出上限）</summary>
+            <p>查询只能访问白名单对象。预览会标明截断；导出超过上限会明确拒绝，不提供不完整文件。</p>
+            <p>单次查询与导出上限均为 50000 行；超过即拒绝，不做部分导出。导出的文本公式前缀已做安全转义。</p>
+          </details>
+        </section>
+
+        <!-- ═══ 流水线设计 ═════════════════════════════════════════════════ -->
+        <section id="pipelinePanel" class="panel tab-panel" hidden>
+          <h2>流水线设计 · 草稿区</h2>
+          <p id="draftStatus" aria-live="polite">未保存的新草稿</p>
+          <div class="toolbar">
+            <label class="field field-w-md">我的草稿<select id="pipelines" aria-label="我的草稿"></select></label>
+            <button id="loadDraft">加载草稿</button>
+            <button id="newDraft">新建看板应用 / 流水线</button>
+            <button id="saveDraft" class="btn-primary">保存草稿</button>
+            <button id="previewDraft">运行并验证</button>
+            <button id="publishDraft" class="admin-only">发布当前版本</button>
+          </div>
+          <p class="hint publish-note">发布需要管理员操作。草稿可保存、可运行验证；验证通过后请管理员发布。</p>
+          <label class="label-block">看板名称<input id="pipelineTitle" maxlength="128"></label>
+          <div class="stage-tabs" role="group" aria-label="流水线阶段">
+            <button data-stage="read" type="button">1 数据读取</button>
+            <button data-stage="clean" type="button">2 数据清理</button>
+            <button data-stage="transform" type="button">3 处理转化</button>
+            <button data-stage="dashboard" type="button">4 生成看板</button>
+            <button data-stage="check" type="button">5 分析与检查</button>
+          </div>
+          <label id="stageLabel" class="label-block" for="stageEditor">数据读取规则（JSON）</label>
+          <textarea id="stageEditor" class="code" rows="15" spellcheck="false"></textarea>
+          <details class="rule-details">
+            <summary>当前阶段规则格式与约束</summary>
+            <pre id="stageHelp"></pre>
+          </details>
+          <p class="hint">三步互相独立：保存草稿 → 运行验证 → 发布。</p>
+          <details>
+            <summary>草稿、验证与发布规则</summary>
+            <p>使用版本化声明式规则，不运行任意脚本。可手工调整或向右侧 Agent 提出需求，审核建议后应用。</p>
+            <p>保存、预览、发布是三个独立动作；发布使用已验证的修订，之后流水线再有改动不会自动影响已发布版本。</p>
+          </details>
+          <div id="draftResult" role="region" aria-label="验证结果"></div>
+        </section>
+
+        <!-- ═══ 已发布看板 ═════════════════════════════════════════════════ -->
+        <section id="publishedPanel" class="panel tab-panel" hidden>
+          <h2>已发布看板应用</h2>
+          <p>一个看板应用绑定一条流水线；同一流水线的多次发布是该应用的版本，不会变成多个应用。</p>
+          <div id="applicationCards" class="dashboard-grid" aria-label="已发布看板应用"></div>
+          <div class="toolbar">
+            <label class="field field-w-lg">看板应用<select id="applications" aria-label="看板应用"></select></label>
+            <button id="editApplication">查看 / 设计绑定流水线</button>
+          </div>
+          <p id="applicationBinding" class="binding-line"></p>
+          <div class="field-group">
+            <h3 class="field-group__title">发布版本</h3>
+            <p class="hint">发布版本的 SQL、清理、转换、图表及检查规则不可修改。刷新仅重新读取数据，不调用 Agent。</p>
+            <div class="toolbar">
+              <label class="field field-w-md">发布版本<select id="releases" aria-label="发布版本"></select></label>
+              <button id="viewRelease">查看已保存结果</button>
+              <button id="refreshRelease" class="btn-secondary">重新读取当前版本</button>
+              <button id="downloadRelease">下载固化规则</button>
+              <label class="label-inline"><input id="autoRefresh" type="checkbox">每 60 秒刷新当前看板</label>
+            </div>
+            <p class="hint">按当前筛选重新读取该发布版本；不修改发布规则。</p>
+          </div>
+          <p id="releaseStatus" class="result-status" aria-live="polite"></p>
+          <!-- ⚠ #publishedForceHost 必须留在 #publishedPanel 内且 id 不改。
+               workspace.js 顶层执行 $("publishedForceHost").append($("forcePanel"))，
+               它若缺失，整个工作台白屏。此处位置 = 状态行之后、结果之前（筛选在结果之上）。 -->
+          <div id="publishedForceHost"></div>
+          <div id="releaseResult" role="region" aria-label="发布看板结果"></div>
+          <details>
+            <summary>发布与版本规则</summary>
+            <p>内置示功应用首次打开时安装固定规则，数据需另行读取验证。</p>
+            <p>发布版本的规则快照与发布后的数据快照分别保存；“查看已保存结果”读取快照，“重新读取当前版本”按固定规则重跑。</p>
+            <p>自动刷新只更新结果区，不改变规则、不调用 Agent。</p>
+          </details>
+        </section>
+
+        <!-- ═══ 管理与连接配置 ═════════════════════════════════════════════ -->
+        <section id="adminPanel" class="panel tab-panel" hidden>
+          <h2>管理与连接配置</h2>
+          <p>三类配置默认收起，按需展开；连接凭据只从服务器环境读取。</p>
+          <details open class="admin-group">
+            <summary>MES 与 A2A 连接</summary>
+            <p class="hint">连接密码、Token、Oracle 客户端路径只从服务器环境读取，不存入页面或配置 JSON。Agent 仅接收指令、规则和字段/对象信息，不自动发送查询结果行。</p>
+            <form id="configForm">
+              <div class="field-row">
+                <label class="field field-w-lg">MES schema<input id="schema" required></label>
+              </div>
+              <label class="label-block">允许读取的表/视图（每行一个，不含 schema）<textarea id="objects" rows="5"></textarea></label>
+              <p class="hint">iAIP 必须提供准确的 A2A RPC URL 与 Agent Card URL。MCP、普通 invoke URL 不能替代 A2A。服务器须批准目标 origin。</p>
+              <div id="agentConfig"></div>
+              <div class="form-actions">
+                <button class="btn-primary">保存配置</button>
+                <button type="button" id="testConnection">测试 MES 连接</button>
+              </div>
+            </form>
+          </details>
+          <details class="admin-group">
+            <summary>账号管理</summary>
+            <form id="userForm">
+              <input id="userId" type="hidden">
+              <div class="field-row">
+                <label class="field field-w-sm">用户名<input id="accountName" required pattern="[a-zA-Z0-9_.-]{3,64}"></label>
+                <label class="field field-w-xs">角色<select id="accountRole"><option value="user">用户</option><option value="admin">管理员</option></select></label>
+                <label class="field field-w-md">新密码 / 重置密码<input id="accountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></label>
+                <label class="label-inline"><input id="accountActive" type="checkbox" checked>启用</label>
+              </div>
+              <div class="form-actions">
+                <button class="btn-primary">保存账号</button>
+                <button type="button" id="resetUserForm">取消编辑</button>
+              </div>
+            </form>
+            <p class="hint">编辑时密码留空表示不改密；重置后用户须改密。有关联记录的账号只能停用，不能删除。</p>
+            <div id="users" class="table-scroll" role="region" aria-label="账号列表"></div>
+          </details>
+          <details class="admin-group">
+            <summary>审计日志（账号、时间、IP、客户端与操作）</summary>
+            <div class="toolbar">
+              <button id="reloadAudit">最新记录</button>
+              <button id="olderAudit">更早记录</button>
+            </div>
+            <div id="audit" class="table-scroll" role="region" aria-label="审计日志"></div>
+          </details>
+        </section>
+
+      </div>
+
+      <!-- ═══ iAIP 助手侧栏：固定头 / 滚动中 / 固定尾 ═════════════════════ -->
+      <aside class="panel agent-panel" aria-label="iAIP A2A 助手">
+        <h2>iAIP · A2A 助手</h2>
+        <div class="agent-threads">
+          <label class="label-block">对话<select id="chatThreads"><option value="">新对话</option></select></label>
+          <div class="toolbar toolbar-sm">
+            <button id="newChat">新建对话</button>
+            <button id="loadChat">加载对话</button>
+            <button id="resetChat">删除对话</button>
+          </div>
+        </div>
+        <!-- 范围 / 草稿 / 引用共 7 个控件收进 details：1366×768 下侧栏高度有限，
+             对话区必须拿到主体高度（关闭时控件仍可被 JS 读写，只是不占位） -->
+        <details class="agent-config">
+          <summary>对话设置与引用</summary>
+          <label class="label-block">新对话名称<input id="chatTitle" maxlength="128" placeholder="可选，默认使用首条需求"></label>
+          <label class="label-block">调整范围<select id="agentStage">
+            <option value="global">全局工作台</option><option value="force">示功阻尼力看板</option>
+            <option value="sql">SQL 查询助手</option><option value="read">数据读取</option>
+            <option value="clean">数据清理</option><option value="transform">处理转化</option>
+            <option value="dashboard">生成看板</option><option value="check">分析与检查</option>
+          </select></label>
+          <label class="label-inline"><input id="chatAutoScope" type="checkbox" checked>允许根据对话自动调整范围</label>
+          <label class="label-inline"><input id="chatUseDraft" type="checkbox">引用当前流水线草稿（发送前保存）</label>
+          <p id="chatScopeStatus" class="hint">全局对话可以不绑定草稿；选定范围且关闭自动调整时，仅应用该范围建议。</p>
+          <label class="label-block">引用看板 / 数据成果 / 助手成果（最多 5 项）<select id="chatReferences" multiple size="4"></select></label>
+          <button id="reloadReferences">刷新引用列表</button>
+        </details>
+        <div id="chat" aria-live="polite" aria-relevant="additions" role="log"></div>
+        <form id="chatForm">
+          <label class="label-block">需求<textarea id="question" rows="4" maxlength="4000" placeholder="例如：按机台汇总数量，再画柱状图，并检查序列号是否重复。" required></textarea></label>
+          <label class="file-label">上传文件或图片<input id="chatUpload" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.txt,.csv,.json,.md,.pdf,.xlsx"></label>
+          <div id="chatDrop">可在需求框中粘贴图片，也可把文件拖到此处。</div>
+          <div id="chatPreviews"></div>
+          <label class="label-block">已上传附件（勾选后随本条消息发送；多选，最多 4 个 / 合计 8 MiB）<select id="chatFiles" multiple size="3" aria-label="已上传附件"></select></label>
+          <p class="hint">单文件最多 4 MiB。桌面端按住 Ctrl 逐项多选。</p>
+          <p class="hint hint-warn">附件原文与所选成果摘要会发送给配置的 Agent；不要上传凭据。</p>
+          <button class="btn-primary">发送</button>
+        </form>
+        <div class="agent-foot">
+          <div class="toolbar toolbar-sm">
+            <button id="pollAgent">查询任务状态</button>
+          </div>
+          <p class="hint">回复只作为建议，需审核后应用，不自动发布。</p>
+          <div id="agentProposals" role="region" aria-label="Agent 建议，需审核后应用"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+</body>
+</html>

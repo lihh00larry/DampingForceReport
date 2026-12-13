@@ -1,0 +1,1 @@
+APP_VERSION = "v2026.10.27.multi02"

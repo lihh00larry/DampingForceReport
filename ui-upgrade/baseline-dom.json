@@ -1,0 +1,2435 @@
+{
+  "source": "mes_workspace/templates/mes.html",
+  "note": "结构指纹基线。字段含义见 ui-upgrade/tools/dom-snapshot.py。",
+  "summary": {
+    "id_count": 109,
+    "tab_panels": [
+      "adminPanel",
+      "pipelinePanel",
+      "publishedPanel",
+      "queryPanel"
+    ],
+    "data_tab_values": [
+      "adminPanel",
+      "pipelinePanel",
+      "publishedPanel",
+      "queryPanel"
+    ],
+    "data_stage_values": [
+      "check",
+      "clean",
+      "dashboard",
+      "read",
+      "transform"
+    ],
+    "admin_only_ids": [
+      "publishDraft"
+    ],
+    "duplicate_ids": []
+  },
+  "data_tabs": [
+    {
+      "value": "queryPanel",
+      "tag": "button",
+      "id": ""
+    },
+    {
+      "value": "pipelinePanel",
+      "tag": "button",
+      "id": ""
+    },
+    {
+      "value": "publishedPanel",
+      "tag": "button",
+      "id": ""
+    },
+    {
+      "value": "adminPanel",
+      "tag": "button",
+      "id": ""
+    }
+  ],
+  "data_stages": [
+    {
+      "value": "read",
+      "tag": "button",
+      "id": ""
+    },
+    {
+      "value": "clean",
+      "tag": "button",
+      "id": ""
+    },
+    {
+      "value": "transform",
+      "tag": "button",
+      "id": ""
+    },
+    {
+      "value": "dashboard",
+      "tag": "button",
+      "id": ""
+    },
+    {
+      "value": "check",
+      "tag": "button",
+      "id": ""
+    }
+  ],
+  "forms": [
+    {
+      "id": "loginForm",
+      "action": "",
+      "onsubmit": "no"
+    },
+    {
+      "id": "passwordForm",
+      "action": "",
+      "onsubmit": "no"
+    },
+    {
+      "id": "forceForm",
+      "action": "",
+      "onsubmit": "no"
+    },
+    {
+      "id": "configForm",
+      "action": "",
+      "onsubmit": "no"
+    },
+    {
+      "id": "userForm",
+      "action": "",
+      "onsubmit": "no"
+    },
+    {
+      "id": "chatForm",
+      "action": "",
+      "onsubmit": "no"
+    }
+  ],
+  "ids": {
+    "accountActive": {
+      "tag": "input",
+      "parent_id": "userForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "userForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "checked",
+        "value"
+      ],
+      "attrs": {
+        "type": "checkbox"
+      }
+    },
+    "accountName": {
+      "tag": "input",
+      "parent_id": "userForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "userForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "pattern": "[a-zA-Z0-9_.-]{3,64}",
+        "required": ""
+      }
+    },
+    "accountPassword": {
+      "tag": "input",
+      "parent_id": "userForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "userForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "autocomplete": "new-password",
+        "maxlength": "128",
+        "minlength": "10",
+        "type": "password"
+      }
+    },
+    "accountRole": {
+      "tag": "select",
+      "parent_id": "userForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "userForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {}
+    },
+    "adminPanel": {
+      "tag": "section",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": true,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": true,
+      "classes": [
+        "panel",
+        "tab-panel"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "panel tab-panel",
+        "hidden": ""
+      }
+    },
+    "agentConfig": {
+      "tag": "div",
+      "parent_id": "configForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "configForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "agentProposals": {
+      "tag": "div",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "agentStage": {
+      "tag": "select",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {}
+    },
+    "applicationBinding": {
+      "tag": "p",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "applicationCards": {
+      "tag": "div",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "dashboard-grid"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "dashboard-grid"
+      }
+    },
+    "applications": {
+      "tag": "select",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {}
+    },
+    "audit": {
+      "tag": "div",
+      "parent_id": "adminPanel",
+      "ancestors": [
+        "workspace",
+        "adminPanel"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "<details>",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "table-scroll"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "table-scroll"
+      }
+    },
+    "autoRefresh": {
+      "tag": "input",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "checked",
+        "value"
+      ],
+      "attrs": {
+        "type": "checkbox"
+      }
+    },
+    "chat": {
+      "tag": "div",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "aria-live": "polite"
+      }
+    },
+    "chatAutoScope": {
+      "tag": "input",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "checked",
+        "value"
+      ],
+      "attrs": {
+        "type": "checkbox"
+      }
+    },
+    "chatDrop": {
+      "tag": "div",
+      "parent_id": "chatForm",
+      "ancestors": [
+        "workspace",
+        "chatForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "chatFiles": {
+      "tag": "select",
+      "parent_id": "chatForm",
+      "ancestors": [
+        "workspace",
+        "chatForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {
+        "multiple": "",
+        "size": "3"
+      }
+    },
+    "chatForm": {
+      "tag": "form",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "querySelectorAll(button)",
+        "submit"
+      ],
+      "attrs": {}
+    },
+    "chatPreviews": {
+      "tag": "div",
+      "parent_id": "chatForm",
+      "ancestors": [
+        "workspace",
+        "chatForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "chatReferences": {
+      "tag": "select",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {
+        "multiple": "",
+        "size": "4"
+      }
+    },
+    "chatScopeStatus": {
+      "tag": "p",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "hint"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "hint"
+      }
+    },
+    "chatThreads": {
+      "tag": "select",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {}
+    },
+    "chatTitle": {
+      "tag": "input",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "maxlength": "128",
+        "placeholder": "可选，默认使用首条需求"
+      }
+    },
+    "chatUpload": {
+      "tag": "input",
+      "parent_id": "chatForm",
+      "ancestors": [
+        "workspace",
+        "chatForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "files",
+        "value"
+      ],
+      "attrs": {
+        "accept": ".png,.jpg,.jpeg,.webp,.txt,.csv,.json,.md,.pdf,.xlsx",
+        "multiple": "",
+        "type": "file"
+      }
+    },
+    "chatUseDraft": {
+      "tag": "input",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "checked",
+        "value"
+      ],
+      "attrs": {
+        "type": "checkbox"
+      }
+    },
+    "columnResult": {
+      "tag": "div",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "table-scroll"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "table-scroll"
+      }
+    },
+    "configForm": {
+      "tag": "form",
+      "parent_id": "adminPanel",
+      "ancestors": [
+        "workspace",
+        "adminPanel"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "querySelectorAll(button)",
+        "submit"
+      ],
+      "attrs": {}
+    },
+    "connectionStatus": {
+      "tag": "p",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "downloadRelease": {
+      "tag": "button",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "draftResult": {
+      "tag": "div",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "draftStatus": {
+      "tag": "p",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "editApplication": {
+      "tag": "button",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "exportQuery": {
+      "tag": "button",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "forceBarcodes": {
+      "tag": "textarea",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {}
+    },
+    "forceCurrent": {
+      "tag": "select",
+      "parent_id": "forcePanel",
+      "ancestors": [
+        "workspace",
+        "forcePanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {}
+    },
+    "forceDevice": {
+      "tag": "input",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "maxlength": "255"
+      }
+    },
+    "forceDrawing": {
+      "tag": "select",
+      "parent_id": "forcePanel",
+      "ancestors": [
+        "workspace",
+        "forcePanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {}
+    },
+    "forceDrawingFilter": {
+      "tag": "input",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "maxlength": "255"
+      }
+    },
+    "forceEnd": {
+      "tag": "input",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "type": "datetime-local"
+      }
+    },
+    "forceExport": {
+      "tag": "button",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "type": "button"
+      }
+    },
+    "forceForm": {
+      "tag": "form",
+      "parent_id": "forcePanel",
+      "ancestors": [
+        "workspace",
+        "forcePanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "querySelectorAll(button)",
+        "submit"
+      ],
+      "attrs": {}
+    },
+    "forceLoadSamples": {
+      "tag": "button",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "type": "button"
+      }
+    },
+    "forcePanel": {
+      "tag": "section",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": true,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "panel"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "panel",
+        "hidden": ""
+      }
+    },
+    "forcePlot": {
+      "tag": "div",
+      "parent_id": "forcePanel",
+      "ancestors": [
+        "workspace",
+        "forcePanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "force-plot"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "force-plot"
+      }
+    },
+    "forceProduct": {
+      "tag": "select",
+      "parent_id": "forcePanel",
+      "ancestors": [
+        "workspace",
+        "forcePanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {}
+    },
+    "forceReference": {
+      "tag": "button",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "type": "button"
+      }
+    },
+    "forceRetests": {
+      "tag": "select",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {}
+    },
+    "forceSamples": {
+      "tag": "select",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {}
+    },
+    "forceStart": {
+      "tag": "input",
+      "parent_id": "forceForm",
+      "ancestors": [
+        "workspace",
+        "forcePanel",
+        "forceForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "type": "datetime-local"
+      }
+    },
+    "forceSummary": {
+      "tag": "p",
+      "parent_id": "forcePanel",
+      "ancestors": [
+        "workspace",
+        "forcePanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "forceTable": {
+      "tag": "div",
+      "parent_id": "forcePanel",
+      "ancestors": [
+        "workspace",
+        "forcePanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "table-scroll"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "table-scroll"
+      }
+    },
+    "forceWarnings": {
+      "tag": "div",
+      "parent_id": "forcePanel",
+      "ancestors": [
+        "workspace",
+        "forcePanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "forcePanel",
+      "closed_details_ancestor": "<details>",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "identity": {
+      "tag": "span",
+      "parent_id": "",
+      "ancestors": [],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "loadChat": {
+      "tag": "button",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "loadColumns": {
+      "tag": "button",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "loadDraft": {
+      "tag": "button",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "loginForm": {
+      "tag": "form",
+      "parent_id": "loginPanel",
+      "ancestors": [
+        "loginPanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "querySelectorAll(button)",
+        "submit"
+      ],
+      "attrs": {}
+    },
+    "loginPanel": {
+      "tag": "section",
+      "parent_id": "",
+      "ancestors": [],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "narrow",
+        "panel"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "panel narrow"
+      }
+    },
+    "logout": {
+      "tag": "button",
+      "parent_id": "",
+      "ancestors": [],
+      "panel": "",
+      "self_hidden": true,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "hidden": ""
+      }
+    },
+    "newChat": {
+      "tag": "button",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "newDraft": {
+      "tag": "button",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "newPassword": {
+      "tag": "input",
+      "parent_id": "passwordForm",
+      "ancestors": [
+        "passwordPanel",
+        "passwordForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "passwordPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "autocomplete": "new-password",
+        "maxlength": "128",
+        "minlength": "10",
+        "required": "",
+        "type": "password"
+      }
+    },
+    "notice": {
+      "tag": "div",
+      "parent_id": "",
+      "ancestors": [],
+      "panel": "",
+      "self_hidden": true,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "aria-live": "polite",
+        "hidden": "",
+        "role": "status"
+      }
+    },
+    "objects": {
+      "tag": "textarea",
+      "parent_id": "configForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "configForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {}
+    },
+    "oldPassword": {
+      "tag": "input",
+      "parent_id": "passwordForm",
+      "ancestors": [
+        "passwordPanel",
+        "passwordForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "passwordPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "autocomplete": "current-password",
+        "required": "",
+        "type": "password"
+      }
+    },
+    "olderAudit": {
+      "tag": "button",
+      "parent_id": "adminPanel",
+      "ancestors": [
+        "workspace",
+        "adminPanel"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "<details>",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "password": {
+      "tag": "input",
+      "parent_id": "loginForm",
+      "ancestors": [
+        "loginPanel",
+        "loginForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "autocomplete": "current-password",
+        "maxlength": "128",
+        "required": "",
+        "type": "password"
+      }
+    },
+    "passwordForm": {
+      "tag": "form",
+      "parent_id": "passwordPanel",
+      "ancestors": [
+        "passwordPanel"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "passwordPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "querySelectorAll(button)",
+        "submit"
+      ],
+      "attrs": {}
+    },
+    "passwordPanel": {
+      "tag": "section",
+      "parent_id": "",
+      "ancestors": [],
+      "panel": "",
+      "self_hidden": true,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "narrow",
+        "panel"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "panel narrow",
+        "hidden": ""
+      }
+    },
+    "passwordToggle": {
+      "tag": "button",
+      "parent_id": "",
+      "ancestors": [],
+      "panel": "",
+      "self_hidden": true,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "hidden": ""
+      }
+    },
+    "pipelinePanel": {
+      "tag": "section",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": true,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": true,
+      "classes": [
+        "panel",
+        "tab-panel"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "panel tab-panel",
+        "hidden": ""
+      }
+    },
+    "pipelineTitle": {
+      "tag": "input",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "maxlength": "128"
+      }
+    },
+    "pipelines": {
+      "tag": "select",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {
+        "aria-label": "我的草稿"
+      }
+    },
+    "pollAgent": {
+      "tag": "button",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "previewDraft": {
+      "tag": "button",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "publishDraft": {
+      "tag": "button",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": true,
+      "is_tab_panel": false,
+      "classes": [
+        "admin-only"
+      ],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "class": "admin-only"
+      }
+    },
+    "publishedForceHost": {
+      "tag": "div",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "publishedPanel": {
+      "tag": "section",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": true,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": true,
+      "classes": [
+        "panel",
+        "tab-panel"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "panel tab-panel",
+        "hidden": ""
+      }
+    },
+    "queryLimit": {
+      "tag": "input",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value",
+        "valueAsNumber"
+      ],
+      "attrs": {
+        "type": "number"
+      }
+    },
+    "queryPanel": {
+      "tag": "section",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": true,
+      "classes": [
+        "panel",
+        "tab-panel"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "panel tab-panel"
+      }
+    },
+    "queryResult": {
+      "tag": "div",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "table-scroll"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "table-scroll"
+      }
+    },
+    "querySummary": {
+      "tag": "div",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "question": {
+      "tag": "textarea",
+      "parent_id": "chatForm",
+      "ancestors": [
+        "workspace",
+        "chatForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "maxlength": "4000",
+        "placeholder": "例如：按机台汇总数量，再画柱状图，并检查序列号是否重复。",
+        "required": ""
+      }
+    },
+    "refreshRelease": {
+      "tag": "button",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "btn-primary"
+      ],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "class": "btn-primary"
+      }
+    },
+    "releaseResult": {
+      "tag": "div",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "releaseStatus": {
+      "tag": "p",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "releases": {
+      "tag": "select",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {
+        "aria-label": "发布版本"
+      }
+    },
+    "reloadAudit": {
+      "tag": "button",
+      "parent_id": "adminPanel",
+      "ancestors": [
+        "workspace",
+        "adminPanel"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "<details>",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "reloadReferences": {
+      "tag": "button",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "resetChat": {
+      "tag": "button",
+      "parent_id": "workspace",
+      "ancestors": [
+        "workspace"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "resetUserForm": {
+      "tag": "button",
+      "parent_id": "userForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "userForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "type": "button"
+      }
+    },
+    "runQuery": {
+      "tag": "button",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "btn-primary"
+      ],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "class": "btn-primary"
+      }
+    },
+    "saveDraft": {
+      "tag": "button",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "btn-primary"
+      ],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "class": "btn-primary"
+      }
+    },
+    "schema": {
+      "tag": "input",
+      "parent_id": "configForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "configForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "required": ""
+      }
+    },
+    "sql": {
+      "tag": "textarea",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {}
+    },
+    "sqlAssistant": {
+      "tag": "button",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "stageEditor": {
+      "tag": "textarea",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "code"
+      ],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "class": "code"
+      }
+    },
+    "stageHelp": {
+      "tag": "pre",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "<details>",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "stageLabel": {
+      "tag": "label",
+      "parent_id": "pipelinePanel",
+      "ancestors": [
+        "workspace",
+        "pipelinePanel"
+      ],
+      "panel": "pipelinePanel",
+      "self_hidden": false,
+      "hidden_ancestor": "pipelinePanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "for": "stageEditor"
+      }
+    },
+    "tableSearch": {
+      "tag": "input",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "placeholder": "输入表名"
+      }
+    },
+    "tables": {
+      "tag": "select",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "append(Option)",
+        "options",
+        "selectedOptions",
+        "value"
+      ],
+      "attrs": {
+        "aria-label": "已授权表或视图",
+        "size": "9"
+      }
+    },
+    "testConnection": {
+      "tag": "button",
+      "parent_id": "configForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "configForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {
+        "type": "button"
+      }
+    },
+    "useTable": {
+      "tag": "button",
+      "parent_id": "queryPanel",
+      "ancestors": [
+        "workspace",
+        "queryPanel"
+      ],
+      "panel": "queryPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "workspace",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "userForm": {
+      "tag": "form",
+      "parent_id": "adminPanel",
+      "ancestors": [
+        "workspace",
+        "adminPanel"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "querySelectorAll(button)",
+        "submit"
+      ],
+      "attrs": {}
+    },
+    "userId": {
+      "tag": "input",
+      "parent_id": "userForm",
+      "ancestors": [
+        "workspace",
+        "adminPanel",
+        "userForm"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "type": "hidden"
+      }
+    },
+    "username": {
+      "tag": "input",
+      "parent_id": "loginForm",
+      "ancestors": [
+        "loginPanel",
+        "loginForm"
+      ],
+      "panel": "",
+      "self_hidden": false,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "value"
+      ],
+      "attrs": {
+        "autocomplete": "username",
+        "maxlength": "64",
+        "required": ""
+      }
+    },
+    "users": {
+      "tag": "div",
+      "parent_id": "adminPanel",
+      "ancestors": [
+        "workspace",
+        "adminPanel"
+      ],
+      "panel": "adminPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "adminPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [
+        "table-scroll"
+      ],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "class": "table-scroll"
+      }
+    },
+    "viewRelease": {
+      "tag": "button",
+      "parent_id": "publishedPanel",
+      "ancestors": [
+        "workspace",
+        "publishedPanel"
+      ],
+      "panel": "publishedPanel",
+      "self_hidden": false,
+      "hidden_ancestor": "publishedPanel",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "disabled",
+        "textContent"
+      ],
+      "attrs": {}
+    },
+    "workspace": {
+      "tag": "div",
+      "parent_id": "",
+      "ancestors": [],
+      "panel": "",
+      "self_hidden": true,
+      "hidden_ancestor": "",
+      "closed_details_ancestor": "",
+      "admin_only": false,
+      "is_tab_panel": false,
+      "classes": [],
+      "caps": [
+        "textContent"
+      ],
+      "attrs": {
+        "hidden": ""
+      }
+    }
+  }
+}

@@ -1,0 +1,630 @@
+/* ══════════════════════════════════════════════════════════════════════
+   阻尼力可视化工具 · 页面级样式（index.html / select_mode.html）
+   ──────────────────────────────────────────────────────────────────────
+   加载顺序：styles.css → tokens.css
+   ⇒ tokens.css 在后，负责全部通用组件：按钮四变体、输入框/选择器/文本域、
+     文件选择、表格骨架、面板/卡片、badge/tag、notice/alert、hint、
+     tabs、details、busy 遮罩、图表容器、四档响应式、[hidden] 保护。
+   ⇒ 本文件**只**保留本产品页面特有的布局与组件，不再重复定义任何
+     tokens 已提供且行为一致的规则（避免两套真值与特异性打架）。
+
+   约束（来自 00-BRIEF / 01-visual-direction）：
+   - 零外部资源：无 CDN / 无在线字体 / 图标只用内联 SVG。
+   - 圆角 ≤ 8px，控件高 32px（紧凑 28px），动效 120–180ms 且只做
+     color / border-color / opacity。
+   - 中文只用 400 / 600 两档字重（微软雅黑无 500，写 500 会发糊）。
+   - 不写硬编码颜色，一律引用 token（暗色模式的前置条件）。
+   - ⚠ 任何档位都不得对 `.tab-panel` 写 `display`：主工具页的 tab 显隐
+     是「内联 style="display:none" + showTab() 设 display:block」，
+     写 display 会绕过 JS 的层级控制（01-visual-direction §9.2.1 陷阱 3）。
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. 页面容器 ─────────────────────────────────────────────────────
+   §4.4：用 width + padding-inline 控制内容宽，不用 max-width + padding
+   混排（那会把内容实际宽度压小，宽表仍要横向滚动）。 */
+.app-layout {
+  width: min(var(--w-app), 100% - var(--sp-11));
+  margin-inline: auto;
+  padding-block: var(--sp-7) var(--sp-11);
+}
+
+/* ── 2. 顶栏右侧：当前模式 + 切换数据类型 ────────────────────────── */
+.mode-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+/* 版本号靠右，省一行高度（1366×768 垂直空间比水平空间紧张） */
+.mode-row .version-tag {
+  margin-left: auto;
+}
+
+/* ── 3. 上传区（首屏唯一主操作） ─────────────────────────────────── */
+/* 告警区：只有出现 flash 消息时才渲染，条与条之间留一档间距 */
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.upload-panel {
+  padding: var(--sp-5) var(--sp-6);
+}
+
+.upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.upload-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+/* 主操作靠右，与左侧「选择文件」拉开距离，视觉上不并列 */
+.upload-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: auto;
+}
+
+/* 低频配置（图表后端）收进折叠区，默认收起 */
+.upload-advanced {
+  margin: 0;
+  padding-top: var(--sp-3);
+}
+
+.backend-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-6);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.backend-row > label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+/* 文件夹预览：空时不占位（避免留一个空的灰色胶囊） */
+#folder-preview {
+  padding: var(--sp-1) var(--sp-3);
+}
+
+#folder-preview:empty {
+  display: none;
+}
+
+/* ── 4. 文件摘要区 ─────────────────────────────────────────────────── */
+.summary-panel {
+  padding: var(--sp-5) var(--sp-6) var(--sp-6);
+}
+
+.summary-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.summary-header h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.summary-header h2 strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 导出组：三枚同权重次级按钮，靠右 */
+.export-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+/* 工具条：两组（数据操作 / 列表视图），组间用分隔线而非单纯间距 */
+.summary-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-6);
+  margin-bottom: var(--sp-4);
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-height: var(--ctl-md);
+}
+
+.toolbar-group + .toolbar-group {
+  padding-left: var(--sp-6);
+  border-left: 1px solid var(--border-subtle);
+}
+
+.toolbar-group__label {
+  margin-right: var(--sp-1);
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* 列表控制：紧凑一组，控件统一 28px（与 .btn-sm 同高） */
+.summary-list-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.summary-list-controls > label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* 选择器特异性说明：tokens 的 `select:not([multiple])` 是 (0,1,1)，
+   这里用「类 + 元素 + 元素」提到 (0,1,2)，才能把高度收到 28px。 */
+.summary-list-controls > label > select {
+  height: var(--ctl-sm);
+  min-width: 72px;
+  padding: 0 24px 0 var(--sp-2);
+  font-size: var(--text-xs);
+}
+
+.summary-page-indicator {
+  min-width: 52px;
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* 简洁 / 完整视图切换：无外框，两枚 sm 按钮，激活态靠底纹 + 字色 + 字重 */
+.summary-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.summary-view-toggle .btn-secondary.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+  color: var(--accent-fg);
+  font-weight: var(--fw-semibold);
+}
+
+.custom-filter-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.custom-filter {
+  max-width: 220px;
+}
+
+#file-filter-input {
+  width: 200px;
+}
+
+/* ── 5. 表格容器 ─────────────────────────────────────────────────────
+   外层持边框 + 双向滚动，内层不建独立滚动容器：JS 会插一个 14px 的
+   `.table-scroll-top` 横向滚动条，表头靠 `top:18px`（14+4）让位给
+   它 —— 这套机制依赖「外层是唯一滚动容器」。改这里前先读 §5.3 细节 1。 */
+#summary-table-wrap,
+#datatable-wrap {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#summary-table-wrap .table-scroll,
+#datatable-wrap .table-scroll {
+  overflow: visible;
+}
+
+/* ── 6. 摘要表的页面特有列策略 ─────────────────────────────────────
+   服务端 `<td>` 大多没有 class。凡是**没有 class 可精确判定**的列一律
+   不写 nth-child 右对齐（列顺序会随模式与自定义列变化，推断会误伤）：
+   只有下面三类带 class 的列做精确处理。 */
+#summary-table .damping-col-header {
+  min-width: 96px;
+}
+
+#summary-table .damping-col-cell {
+  min-width: 96px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* 复选框列固定 42px：与冻结第二列的 left:42px 偏移严格对齐，
+   否则横向滚动时首列与次列之间会漏出一条缝。
+   不写 padding —— tokens 兼容层用 `!important` 锁了单元格内边距，
+   这里只声明宽度与对齐，避免与它抢同一个属性。 */
+#summary-table thead th:first-child,
+#summary-table tbody td:first-child {
+  width: 42px;
+  min-width: 42px;
+  text-align: center;
+}
+
+/* prod 模式列宽策略（视图切换由 JS 加 prod-view-compact / prod-view-full） */
+.prod-summary-table .prod-col {
+  min-width: 84px;
+}
+
+.prod-summary-table .prod-detail-col {
+  min-width: 104px;
+}
+
+.prod-summary-table.prod-view-compact .prod-detail-col {
+  display: none;
+}
+
+/* 自定义列：可拖拽排序的表头 */
+.summary-table .custom-col-header {
+  min-width: 120px;
+}
+
+.summary-table .custom-col-header .drag-handle {
+  cursor: grab;
+}
+
+/* 固定首列开关的「开」态：状态由 JS 写到 aria-pressed（applyPinnedFirstCol），
+   样式只读属性，不参与逻辑。文字仍是唯一不依赖颜色的状态载体。 */
+.pin-first-col-btn[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+  color: var(--accent-fg);
+}
+
+.summary-table .custom-col-header.dragging .drag-handle {
+  cursor: grabbing;
+}
+
+/* ── 7. 危险操作区 ───────────────────────────────────────────────────
+   「清除全部」的隔离不靠换颜色：分组标题 + 一条分隔线 + ≥24px 间距。
+   混合光照与色弱用户靠位置与文字识别（§C.5-3 / §F.5）。 */
+.danger-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-4) var(--sp-6);
+  margin-top: var(--sp-9);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--border-default);
+}
+
+.danger-zone__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.danger-zone__title {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+}
+
+.danger-zone .hint {
+  margin: 0;
+}
+
+/* ── 8. 标签页面板内部 ──────────────────────────────────────────────
+   §6.3：图表的组标题是「组标题层级」（13/600 次级灰），不是面板标题。 */
+.chart-title,
+.ref-curve-panel > h3,
+.table-toolbar h3 {
+  margin: 0 0 var(--sp-3);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.main-top {
+  margin-bottom: var(--sp-6);
+}
+
+.main-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-6);
+}
+
+.main-bottom.main-bottom-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.main-col {
+  min-width: 0;
+}
+
+.mode-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-5);
+}
+
+.sep-chart-block + .sep-chart-block {
+  margin-top: var(--sp-5);
+}
+
+.inline-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+/* ── 9. 力值标准表（仅特征曲线 tab） ─────────────────────────────── */
+.ref-curve-panel {
+  margin-top: var(--sp-6);
+}
+
+/* 已保存表格列表：去掉 <ul> 原生项目符号（tokens 只接管了 li 的分隔线） */
+.ref-curve-list {
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ref-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+
+.ref-row:last-of-type {
+  margin-bottom: 0;
+}
+
+.ref-row > label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+#ref-table-name {
+  width: 180px;
+}
+
+/* 参考曲线表内部是控件网格，不是数据表：单元格带内边距，控件占满格 */
+#ref-curve-table .ref-grid-td {
+  min-width: 104px;
+  padding: var(--sp-2) var(--sp-3);
+}
+
+#ref-curve-table .ref-input,
+#ref-curve-table .ref-select {
+  width: 100%;
+}
+
+/* tokens 给 .ref-select 的内边距是 `0 8px`，会压住单选下拉的 chevron
+   （箭头定位在 right 9px）。用「id + 类 + 元素」提到 (1,2,0) 补回右侧空间。 */
+#ref-curve-body .ref-grid-td .ref-select {
+  padding-right: 24px;
+}
+
+#ref-curve-table .ref-name-input {
+  min-width: 140px;
+}
+
+#ref-curve-table .ref-input[data-group="rs"],
+#ref-curve-table .ref-input[data-group="cs"] {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+#ref-curve-table .color-combo,
+#ref-curve-table .dash-combo {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+#ref-curve-table .ref-color-text {
+  min-width: 62px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+#ref-curve-table .dash-preview {
+  display: inline-block;
+  width: 36px;
+  height: 0;
+  border-top: 2px solid var(--text-secondary);
+}
+
+#ref-curve-table .dash-preview.dash-dash {
+  border-top-style: dashed;
+}
+
+#ref-curve-table .dash-preview.dash-dot {
+  border-top-style: dotted;
+}
+
+#ref-curve-table .dash-preview.dash-solid {
+  border-top-style: solid;
+}
+
+/* 行内小按钮（JS 生成的「删除」）：28px，别撑高 28px 的控件行 */
+#ref-curve-table .btn-secondary {
+  height: var(--ctl-sm);
+  padding: 0 var(--sp-3);
+  font-size: var(--text-xs);
+}
+
+/* ── 10. 数据表格标签页 ────────────────────────────────────────────── */
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-5);
+  margin-bottom: var(--sp-4);
+}
+
+.table-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* ── 11. 模式选择页（select_mode.html） ─────────────────────────────
+   首屏第一视觉落点是模式卡片网格；加密 Excel 助手整块折叠到页尾。 */
+.mode-select-page {
+  width: min(var(--w-narrow), 100% - var(--sp-11));
+  margin-inline: auto;
+  padding-block: var(--sp-9) var(--sp-11);
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: stretch;
+  gap: var(--sp-6);
+}
+
+/* .mode-card 复用 tokens 的 .card（flex 列 + gap + 描边 + 圆角） */
+.mode-card {
+  min-width: 0;
+}
+
+/* 卡片内间距全部由 .card 的 gap 负责，子元素不再自带 margin */
+.mode-card > * {
+  margin: 0;
+}
+
+.mode-card.is-current {
+  border-color: var(--accent-border);
+}
+
+.mode-card__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* 「当前已选择」复用 .badge 视觉，这里只保留语义 class 与对齐 */
+.mode-current {
+  flex: 0 0 auto;
+}
+
+.mode-card .card__footer .btn-primary {
+  width: 100%;
+}
+
+.mode-switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* 本地解密助手状态行：L4（结论行），不与 hint 同为三级灰 */
+#local-agent-status {
+  margin: var(--sp-4) 0 var(--sp-4);
+  color: var(--text-secondary);
+  font-size: var(--text-md);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 12. 响应式 ─────────────────────────────────────────────────────
+   与 tokens 的四档对齐：≥1440 / 1024–1439 / <1024 / <768。
+   1366×768 是主工作机：摘要栏不挤压、表格可横向滚动、主操作不被推出首屏。 */
+
+/* 1024–1439：页面内边距收到 20px，去掉固定宽改用满宽 */
+@media (max-width: 1439px) {
+  .app-layout,
+  .mode-select-page {
+    width: 100%;
+    padding-inline: var(--sp-7);
+  }
+}
+
+/* <1024：单列；侧栏式布局在这里不再需要，摘要工具条改为整行换行 */
+@media (max-width: 1023px) {
+  .summary-toolbar {
+    gap: var(--sp-3) var(--sp-5);
+  }
+
+  .mode-grid {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+/* <768：所有横向条形改为纵向，主操作不再靠右推挤 */
+@media (max-width: 767px) {
+  .app-layout,
+  .mode-select-page {
+    padding-inline: var(--sp-6);
+  }
+
+  .upload-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .summary-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .export-bar {
+    margin-left: 0;
+  }
+
+  .toolbar-group + .toolbar-group {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .danger-zone {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  #file-filter-input {
+    width: 100%;
+  }
+
+  .mode-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

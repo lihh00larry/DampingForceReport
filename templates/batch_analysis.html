@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>阻尼力数据分析 1.7.23</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+    <style>
+      html, body { height: 100%; margin: 0; overflow: hidden; }
+      .batch-shell { height: 100%; display: flex; flex-direction: column; background: #f2f5f7; }
+      .batch-toolbar {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 14px;
+        color: #1b2027;
+        background: #ffffff;
+        border-bottom: 1px solid #dde4ea;
+        font: 14px "Microsoft YaHei", Arial, sans-serif;
+      }
+      .batch-toolbar a { color: #0b5c52; font-weight: 600; text-decoration: none; }
+      .batch-toolbar a:hover { color: #0a574e; text-decoration: underline; }
+      .batch-toolbar span { color: #656f7c; }
+      .batch-frame { flex: 1 1 auto; width: 100%; border: 0; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <main class="batch-shell">
+      <header class="batch-toolbar">
+        <a href="{{ url_for('select_mode') }}">← 返回模块选择</a>
+        <span>阻尼力数据分析 1.7.23</span>
+      </header>
+      <iframe class="batch-frame" title="阻尼力数据分析 1.7.23"
+              src="{{ url_for('batch_portable_proxy') }}"></iframe>
+    </main>
+  </body>
+</html>

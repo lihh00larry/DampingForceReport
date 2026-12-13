@@ -1,0 +1,593 @@
+/* ============================================================================
+   GOLD MES · 智能数据工作台 —— 页面级布局 + MES 专属块
+   ----------------------------------------------------------------------------
+   加载顺序：styles.css → tokens.css → workspace.css（本文件）
+   职责边界（重要，改动前先读）：
+     · 通用组件（按钮 / 表单控件 / 表格 / 面板 / 徽标 / details / 对话气泡 /
+       空状态 / 长任务遮罩）全部由 tokens.css 提供，本文件**不重复定义**。
+     · 本文件只做三件事：
+         1) MES 页的栅格、密度与三档断点（对齐 02-ux-spec §E）
+         2) tokens 未覆盖的页面专属块（字段组外壳、结果行、示功宽表、侧栏内部）
+         3) 覆盖旧 styles.css 中少数仍会漏进来的硬编码（逐条在注释里说明原因）
+     · 硬禁令（违反即功能损坏，见 02-ux-spec §R）：
+         - 不对 .admin-only / .tab-panel 写 display（显隐只由 JS 的 hidden 控制）
+         - 不写 .mes-workbench 的 grid-template-columns：列宽与 1439/1023 断点
+           由 tokens.css 统一持有，此处再写会与它的断点互相打架
+         - 不使用 1100px 断点（旧规则遗留，与新的 1023 冲突）
+         - 不给 tbody tr 加 transition / min-height（5 万行表格会掉帧）
+   ========================================================================= */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1. 页面骨架与身份条
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 跳转链接：键盘用户第一个可聚焦元素；未登录时 #workspace 隐藏，聚焦会静默失败
+   （可接受，02-ux-spec F.1 已确认这一折中） */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: var(--z-toast);
+  padding: var(--sp-3) var(--sp-5);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  color: var(--accent-fg);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+.skip-link:focus {
+  left: var(--sp-6);
+  top: var(--sp-4);
+}
+
+/* 页头两栏：标题组在左、身份与动作在右。
+   注意 align-items 用 flex-start 而不是 center —— 左侧是两行（标题 + 副标题），
+   居中对齐会让右侧按钮组悬在两行中间。tokens 只提供了 `.mes-row .actions`
+   的 align-items，`.mes-row` 自身的三件套（flex / 两端对齐 / 换行）必须在这里给。 */
+.mes-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.header-identity { min-width: 0; }
+
+/* 身份条右侧动作区：与标题基线对齐，换行时整体下移，不拆散单行控件 */
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+  margin: 0;
+}
+.header-actions .header-link {
+  color: var(--text-link);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--dur-2) var(--ease);
+}
+.header-actions .header-link:hover { border-bottom-color: currentColor; }
+
+/* 账号：username · 角色。静态前缀「账号：」让读屏用户知道这串是什么 */
+.who {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.who-label { color: var(--text-tertiary); }
+#identity {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* 提示条：参与文档流（不 sticky），与侧栏的 sticky 不再抢层级。
+   scrollIntoView 由 workspace.js 的 notice() 负责，保证滚动深时也看得见。 */
+#notice { margin: 0 0 var(--sp-4); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2. 登录 / 改密（两处 .narrow 面板）
+   ══════════════════════════════════════════════════════════════════════════ */
+/* 覆盖 .panel 的内边距（0,2,0 > 0,1,0，与加载顺序无关） */
+.panel.auth-panel { padding: var(--sp-7); }
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  margin-top: var(--sp-6);
+}
+.auth-form label { width: 100%; }
+/* 覆盖 tokens 兼容层 .mes-layout input:not([type=checkbox]) 的 width:auto（0,3,1 必胜） */
+.mes-layout .auth-form label input { width: 100%; }
+.auth-form .btn-block { width: 100%; }
+
+/* 字段级附注（minlength 等）：比 hint 更贴近控件，11px 是唯一允许的 2xs 用法 */
+.field-hint {
+  margin-top: calc(var(--sp-1) * -1);
+  color: var(--text-tertiary);
+  font-size: var(--text-2xs);
+  line-height: var(--lh-16);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3. 模块导航 / 工作台骨架
+   ══════════════════════════════════════════════════════════════════════════ */
+/* 分段控件悬在主区上方 8px，不加边框盒子（视觉规范 §6.2） */
+.mes-tabs { margin: 0 0 var(--sp-4); }
+
+/* 列宽、gap、1439/1023 断点都在 tokens.css，这里只补对齐与塌陷防护 */
+.mes-workbench { align-items: start; }
+.mes-main {
+  display: block;
+  min-width: 0;
+}
+/* 面板直接挂在工作台里，四角都是圆角；tokens 默认给的是 0 0 8 8（那是紧贴 nav 的场景） */
+.mes-main > .panel { border-radius: var(--r-lg); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4. 字段组 / 工具栏（结构化外壳；控件视觉在 tokens.css）
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 通用工具行：与 .actions 的区别是它不假定表单语义，用在面板级操作条 */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-4) var(--sp-5);
+  margin: 0 0 var(--sp-5);
+}
+.toolbar-sm { gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.toolbar > button { align-self: flex-end; }
+
+/* 组标题 + 组级动作（「刷新样本列表」必须离开筛选行、与组标题同行：U-08） */
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-5);
+  margin: 0 0 var(--sp-4);
+}
+.group-head .field-group__title { margin: 0; }
+.group-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+/* 第一个字段组不画分隔线（它紧跟面板说明段） */
+.force-form > .field-group:first-child { border-top: 0; padding-top: 0; }
+
+/* 全宽字段：标签独立一行、控件占满（C.2 —— textarea / SQL / JSON / 多选必须这样） */
+.mes-layout label.label-block {
+  display: flex;
+  width: 100%;
+}
+.field-group > label.label-block { margin-top: var(--sp-5); }
+.field-group > label.label-block:first-of-type { margin-top: 0; }
+
+/* 字段宽由 .field-w-* 决定 ⇒ 控件必须填满标签。
+   否则控件 width:auto 会按内容长度收缩，一行里每个框都不一样宽（A.1-#1 的根因）。 */
+.mes-layout label.field > input,
+.mes-layout label.field > select,
+.mes-layout label.field > textarea { width: 100%; }
+
+/* datetime-local 在 Chrome 下有内部 padding，需要固定宽度才能与相邻字段对齐（视觉 §4.3）。
+   用 :has() 而不是改 HTML class：不支持的浏览器退回 min-width:185px，布局不破。 */
+.mes-layout label.field:has(input[type="datetime-local"]) { width: 196px; }
+
+/* 主操作行：按钮与其后果说明同行，说明不抢基线 */
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+  margin: var(--sp-5) 0 var(--sp-6);
+}
+.form-actions > .hint { margin: 0; }
+
+/* 安全提示用 warning 色（0,2,0 压过 tokens 的 .hint），字号层级仍由 hint 提供 */
+.hint.hint-warn { color: var(--warning-fg); }
+
+/* 字段标签字重：微软雅黑没有 500 档，12px 下 500 会被合成发糊（中文只用 400/600）。
+   tokens 的 .mes-layout label 用 --fw-medium(500)，这里显式降到 400；
+   分组感由 .field-group__title（600 + 字距 + 上边框）承担，层级反而更清楚。
+   用 :not(.file-label) 抬高特异性并保护"伪装成按钮"的文件选择器。 */
+.mes-layout label:not(.file-label) { font-weight: var(--fw-regular); }
+/* 阶段编辑器标题是字段名而非字段标签，保持 600 */
+#stageLabel { font-weight: var(--fw-semibold); }
+
+/* 复选框行：双保险（tokens 的 :has() + 显式 class），见 01-visual §5.2 */
+.mes-layout label.label-inline { min-height: var(--ctl-md); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5. 结果区（视觉与读屏共用的"这里是结果"锚点）
+   ══════════════════════════════════════════════════════════════════════════ */
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-5);
+  margin: var(--sp-6) 0 var(--sp-3);
+}
+.result-title {
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+.result-meta {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+/* #forceSummary / #releaseStatus 的字号与颜色由 tokens.css 的 L4 组持有。
+   本文件只负责间距，**不要再写 font-size / color**（会被更高特异性压回去）。 */
+.result-status { margin: 0 0 var(--sp-4); }
+.result-status:empty { display: none; }
+
+/* 应用 ↔ 流水线绑定行：标识类信息用等宽字体 */
+.binding-line {
+  margin: 0 0 var(--sp-5);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.binding-line:empty { display: none; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   6. 数据查询（左栏表列表 + 右栏 SQL / 结果）
+   ══════════════════════════════════════════════════════════════════════════ */
+.mes-query { align-items: start; }
+
+.query-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+/* size=9 的 listbox：显式宽度与高度，避免不同浏览器按内容算出不同结果 */
+.query-side #tables {
+  width: 100%;
+  height: 258px;
+}
+.side-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.query-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.query-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-4);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   7. 表格：十字冻结（sticky 表头 + sticky 首列）
+   ----------------------------------------------------------------------------
+   纪律（01-visual §5.3）：背景必须挂在 td 上（tokens 已如此：默认白 → 斑马 →
+   hover → 选中 → 失败行，五条有序规则都作用在 td），这样 td:first-child
+   天生带不透明底色。这里只补定位，**不要**给首列加 background，
+   否则会把五行状态色一起冲掉。
+   ══════════════════════════════════════════════════════════════════════════ */
+.mes-layout .table-scroll table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+.mes-layout .table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-table-head);
+}
+.mes-layout .table-scroll tbody td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-table-col);
+  box-shadow: 1px 0 0 var(--border-default);
+}
+.mes-layout .table-scroll thead th:first-child {
+  left: 0;
+  z-index: calc(var(--z-table-col) + 1);
+}
+
+/* 示功宽表：第 4 列起是速度点力值 ⇒ 右对齐 + 等宽数字（第 1–3 列是标识，tokens 已设 mono） */
+#forceTable table th:nth-child(n + 4),
+#forceTable table td:nth-child(n + 4) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* 示功宽表单元格更紧：一屏要放下「单品码/设备/电流 + N 个速度列 + 判定」 */
+#forceTable table th,
+#forceTable table td { padding: 0 var(--sp-3); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   8. 示功面板专属
+   ══════════════════════════════════════════════════════════════════════════ */
+#forcePlot {
+  margin: var(--sp-4) 0 var(--sp-5);
+  min-height: var(--chart-h-mes);
+}
+#forceTable { margin: 0 0 var(--sp-5); }
+#forceWarnings {
+  max-height: 320px;
+  overflow: auto;
+}
+#forceWarnings p { margin: 0 0 var(--sp-3); }
+
+/* L3「规则与限制」折叠块：与上方结果拉开距离，让"数据区 → 规则区"有明确分界 */
+.rule-details { margin-top: var(--sp-6); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   9. Agent 侧栏：固定头 / 滚动中 / 固定尾
+   ----------------------------------------------------------------------------
+   tokens.css 已给 .agent-panel 的 sticky + 固定高、#chat 的 flex:1 + min-height:0、
+   #chatForm 的 flex:0 0 auto。这里只做两件事：
+     a) 让「对话设置与引用」折叠块在矮屏上内部滚动，而不是把对话区挤没
+     b) 给对话区、建议区划出可收缩边界（否则 overflow:hidden 会直接裁掉）
+   ══════════════════════════════════════════════════════════════════════════ */
+.agent-panel { gap: var(--sp-4); }
+
+.agent-threads {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* details 外壳：常态只占一行 summary，展开后自己滚，不挤压 #chat */
+.agent-panel .agent-config {
+  flex: 0 1 auto;
+  max-height: 52%;
+  min-height: 0;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--surface-subtle);
+  overflow-y: auto;
+}
+.agent-panel .agent-config > summary {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  padding: var(--sp-3) 0;
+  background: var(--surface-subtle);
+}
+.agent-panel .agent-config[open] > summary { margin-bottom: var(--sp-2); }
+.agent-panel .agent-config > *:not(summary) { margin-top: var(--sp-3); }
+.agent-panel .agent-config > .hint { margin-top: var(--sp-2); }
+.agent-panel .agent-config > button { align-self: flex-start; }
+.agent-panel .agent-config select[multiple] { width: 100%; }
+
+/* 尾区（任务状态 + 建议）：与对话区争高，两者都可收缩，有内容才展开 */
+.agent-foot {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+  max-height: 42%;
+  overflow-y: auto;
+}
+.agent-foot .hint { margin: 0 0 var(--sp-2); }
+#agentProposals:empty { display: none; }
+
+/* 对话气泡间距由 tokens 的 #chat gap 负责；这里只让附件 chip 不撑破气泡 */
+#chat .attachment-link { margin-top: var(--sp-2); }
+
+/* 文件选择器伪装成 secondary 按钮：tokens 的 .file-label 是给主工具页写的，
+   这里要压过 .mes-layout label 的竖排（同元素双类，特异性 0,2,1） */
+.mes-layout label.file-label {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-4);
+  width: 100%;
+  height: var(--ctl-md);
+  padding: 0 var(--sp-5);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  position: relative;
+}
+.mes-layout label.file-label:hover {
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+}
+
+/* 拖放提示区压到 2 行以内，给 #chat 让出高度（1,1,0 压过 tokens 的 #chatDrop） */
+.agent-panel #chatDrop {
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--text-2xs);
+  line-height: var(--lh-16);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   10. 管理与连接配置
+   ══════════════════════════════════════════════════════════════════════════ */
+.admin-group { margin: 0 0 var(--sp-3); }
+.admin-group > summary { padding: var(--sp-4) 0; }
+.admin-group[open] > summary { margin-bottom: var(--sp-4); }
+.admin-group > *:not(summary) { margin-top: var(--sp-3); }
+
+/* 8 个 Agent 端点由 JS 动态生成（.agent-endpoint + h4 + label + input + button）。
+   tokens 把 .agent-endpoint 当文本块（mono 11.5px），这里必须改回容器语义。 */
+#agentConfig {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-4) 0;
+}
+#agentConfig .agent-endpoint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+#agentConfig .agent-endpoint h4 {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+}
+#agentConfig .agent-endpoint label { width: 100%; }
+#agentConfig .agent-endpoint input { width: 100%; }
+#agentConfig .agent-endpoint button { align-self: flex-start; margin-top: var(--sp-2); }
+
+/* 非管理员看不到「发布当前版本」时，补一句解释（U-13）。
+   纯 CSS 条件显示：按钮被 JS 设 hidden 时才出现这句说明；
+   不支持 :has() 的浏览器只是不显示这句提示，不会造成误导或布局破损。 */
+.publish-note { display: none; }
+body:has(#publishDraft[hidden]) .publish-note { display: block; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   11. 空状态（零 JS：容器为空时用 ::before 给"现状 + 下一步"）
+   ----------------------------------------------------------------------------
+   JS 一律用 createElement / replaceChildren 写内容，不会留下纯空白文本节点，
+   所以 :empty 在数据到达后自动失效，伪元素随之消失。
+   ══════════════════════════════════════════════════════════════════════════ */
+#applicationCards:empty::before,
+#queryResult:empty::before,
+#columnResult:empty::before,
+#forceTable:empty::before,
+#releaseResult:empty::before,
+#draftResult:empty::before,
+#users:empty::before,
+#audit:empty::before,
+#chat:empty::before {
+  display: block;
+  padding: var(--sp-6) var(--sp-4);
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+  line-height: var(--lh-normal);
+  text-align: center;
+}
+#applicationCards:empty::before {
+  content: "还没有已发布看板。先在「流水线设计」里做一条流水线，运行验证通过后由管理员发布。";
+}
+#queryResult:empty::before {
+  content: "还没有查询结果。在上方写 SQL 或选表后点「执行只读查询」。";
+}
+#columnResult:empty::before {
+  content: "还没有字段信息。在左侧选择表后点「查看字段」。";
+}
+#forceTable:empty::before {
+  content: "还没有数据。设定上方筛选范围后点「按以上筛选读取」。";
+}
+#releaseResult:empty::before {
+  content: "尚未加载此版本的数据。点「重新读取当前版本」按固定规则读取。";
+}
+#draftResult:empty::before {
+  content: "还没有验证结果。保存草稿后点「运行并验证」。";
+}
+#users:empty::before { content: "账号列表为空，或尚未加载。"; }
+#audit:empty::before { content: "还没有审计记录。点「最新记录」加载。"; }
+#chat:empty::before {
+  content: "还没有消息。描述你要的查询或看板，Agent 会给出可审核的建议。";
+  padding: var(--sp-4) 0;
+  text-align: left;
+}
+#forceWarnings:empty::before {
+  content: "本次读取没有标准化告警。";
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+}
+
+/* 空表容器用凹面底色而不是纯白方框，避免"空白卡片"的错觉 */
+.mes-layout .table-scroll:empty {
+  border-color: var(--border-subtle);
+  background: var(--surface-sunken);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   12. 三档断点（与 02-ux-spec §E 对齐）
+   ----------------------------------------------------------------------------
+   ≥1440 / 1024–1439 的双列列宽由 tokens.css 的 --w-agent(360/300) 持有，
+   <1024 的单列由 tokens.css 的 1023 断点持有。这里只补 MES 特有的密度调整。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Standard（1024–1439）：侧栏 300px 由 tokens 控制；查询左栏收到 220px，
+   避免主区被压窄后字段全部挤成一行 */
+@media (max-width: 1439px) {
+  .mes-layout { --w-side: 220px; }
+  .mes-query { gap: var(--sp-5); }
+  .query-side #tables { height: 232px; }
+  .group-head { flex-wrap: wrap; }
+}
+
+/* Compact（<1024）：单列；查询左栏与 SQL 上下堆叠（tokens 已把 grid 改单列） */
+@media (max-width: 1023px) {
+  .query-side {
+    flex-direction: column;
+    padding-bottom: var(--sp-5);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .query-side #tables { height: 200px; }
+  #forcePlot { min-height: 320px; }
+}
+
+/* 侧栏取消 sticky 的两个条件（任一成立即可，见 02-ux-spec §E.2）：
+     ① 宽度 ≤1439：Standard / Compact 两档都跟随文档流滚动
+     ② 可用高度 ≤940：固定高侧栏（100vh−32）装不下"标题+对话+发送表单"的最小
+        可读高度（实测约 785px）时，硬 sticky 只会挤出多层内部滚动 —— 这正是
+        "永远看不清 Agent 全貌"的直接原因。940 覆盖 1366×768 / 1440×900 /
+        1600×900 这些真实工位分辨率；≥1080 高的屏保持 sticky（内容装得下）。
+   取消 sticky 后侧栏高度由内容决定，页面滚动即可看全所有设置；
+   对话区给上限，避免它把发送按钮顶出可视区。 */
+@media (max-width: 1439px), (max-height: 940px) {
+  .mes-layout .agent-panel {
+    position: static;
+    height: auto;
+    max-height: none;
+  }
+  .agent-panel .agent-config { max-height: none; }
+  .agent-foot { max-height: none; }
+  .mes-layout .agent-panel #chat {
+    flex: 0 1 auto;
+    min-height: 120px;
+    max-height: 300px;
+  }
+}
+
+/* 窄屏：控件占满一行，按钮不再与字段挤在同一基线 */
+@media (max-width: 767px) {
+  .field,
+  .field-row > label,
+  .mes-layout label.field-w-xs,
+  .mes-layout label.field-w-sm,
+  .mes-layout label.field-w-md,
+  .mes-layout label.field-w-lg {
+    width: 100%;
+  }
+  .group-head { align-items: flex-start; }
+  .form-actions > .btn-lg { width: 100%; }
+  #forcePlot { min-height: 280px; }
+}

@@ -1,0 +1,2 @@
+-r requirements-server.txt
+oracledb>=3,<4

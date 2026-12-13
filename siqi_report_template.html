@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>思奇阻尼力曲线查看报告 | Siqi Damping Force Report</title>
+<style>
+:root{color-scheme:light;--green:#176451;--line:#dce7e1;--ink:#20342e}
+*{box-sizing:border-box}body{margin:0;background:#f2f6f3;color:var(--ink);font:15px/1.55 "Microsoft YaHei",system-ui,sans-serif}
+header{background:#163e33;color:#fff;padding:30px max(24px,calc((100vw - 1300px)/2))}
+header h1{margin:0;font-size:26px}header p{margin:7px 0 0;color:#d4e5da}
+main{max-width:1300px;margin:auto;padding:20px}
+section{background:white;border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:18px;box-shadow:0 3px 14px #2343320b}
+h2{font-size:20px;margin:0 0 7px}.muted{color:#5d746a;font-size:13px;margin:6px 0 14px}
+.stats,.controls{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center}.stats strong{font-size:19px;color:var(--green)}
+.controls{padding:10px 0}.controls label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+input{accent-color:var(--green)}button{border:0;border-radius:6px;background:var(--green);color:white;padding:9px 14px;cursor:pointer;font:inherit}
+button.secondary{color:var(--green);background:#e5f1eb}button:hover{filter:brightness(.93)}.plot{width:100%;height:480px}
+.fs-plot-wrap{overflow-x:auto}#fs-plot{height:720px;min-width:800px}
+.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:920px;font-size:13px}th,td{text-align:right;border-bottom:1px solid #e6eee9;padding:9px 10px;white-space:nowrap}th{background:#f2f7f4;color:#426156}td:first-child,th:first-child{text-align:left}
+.legend-note{color:#426156}.status{color:#8b2f20;font-weight:600}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+@media(max-width:600px){main{padding:10px}section{padding:14px}.plot{height:400px}header{padding:22px 18px}}
+@media print{body{background:white}section{break-inside:avoid;box-shadow:none}.actions{display:none}}
+</style>
+<script>/*__PLOTLY__*/</script>
+</head>
+<body>
+<header><h1>阻尼力曲线查看报告 / Damping Force Report</h1><p>思奇测试数据 / Siqi test data · FV 力速曲线 / Force–velocity · FS 力位移曲线 / Force–displacement · 离线报告 / Offline report</p></header>
+<main>
+<section><div class="stats" id="stats"></div><p class="muted">数据内嵌于本文件，无需网络或原始文件。FV 绘图将压缩速度取绝对值，力值和表格保留原始符号；FS 使用 TSI 的 Disp X 与 Force Ex，按采样顺序连接，不抽稀。<br>Data is embedded; no network or source files are required. FV plots compression speed as its absolute value; force and table values retain their original signs. FS connects all TSI Disp X and Force Ex samples in acquisition order.</p><p class="muted">速度档位按 Result.txt 数据行顺序对应 Speed1、Speed2……，这是基于文件序号的对应假设；悬停显示该行复原和压缩速度，不代表恒定采样速度。TSI 第 4 行为量程信息，不作为采样点。<br>Speed1, Speed2, etc. are assumed to correspond to successive Result.txt rows by file index. Hover to see the row’s rebound and compression speeds; these are not constant sample speeds. TSI line 4 contains channel ranges, not samples.</p></section>
+<section>
+<h2>FV 阻尼力特征曲线 / Force–velocity curve</h2><p class="muted">横轴：速度 (m/s)；纵轴：力 (N)。压缩速度按正数绘制，复原和压缩分别以实线连接，不在零速处插值。<br>X: speed (m/s); Y: force (N). Compression speed is plotted as positive; rebound and compression use separate solid lines with no interpolation at zero.</p>
+<div class="controls" id="fv-controls"></div><div id="fv-plot" class="plot"></div>
+<h2>FV 结果数据 / FV results</h2><p class="muted">原始 Result.txt 的全部数据行，不受曲线选择影响。 / All original Result.txt rows, regardless of curve selection.</p>
+<div class="table-wrap"><table><thead><tr><th>测试 / Test</th><th>档位 / Speed step</th><th>频率 / Frequency (Hz)</th><th>振幅 / Amplitude (mm)</th><th>复原速度 / Rebound speed (m/s)</th><th>复原力 / Rebound force (N)</th><th>压缩速度 / Compression speed (m/s)</th><th>压缩力 / Compression force (N)</th><th>功 / Work (Nm)</th></tr></thead><tbody id="fv-table"></tbody></table></div>
+</section>
+<section>
+<h2>FS 力位移曲线 / Force–displacement curve</h2><p class="muted">横轴：位移 (mm)；纵轴：力 (N)。可选择多个测试及速度档叠加比较；图例可单独显示或隐藏曲线，悬停查看采样点。<br>X: displacement (mm); Y: force (N). Select tests and speed steps to compare; use the legend to show or hide curves and hover to inspect samples.</p>
+<div class="controls"><strong>测试 / Test：</strong><span id="fs-tests" class="controls"></span></div>
+<div class="controls"><strong>档位 / Speed step：</strong><span id="fs-speeds" class="controls"></span></div>
+<p id="fs-count" class="muted"></p><div class="fs-plot-wrap"><div id="fs-plot" class="plot"></div></div>
+<div class="actions"><button id="export-selected">导出所选 FS 数据 / Export selected FS CSV</button><button id="export-all" class="secondary">导出全部 FS 数据 / Export all FS CSV</button></div>
+<p class="muted">CSV 包含测试、源文件、档位、对应 FV 速度、时间、实测速度、位移和力；数值保留源文件精度。所选导出依据上方复选框，不受图例临时隐藏状态影响。UTF-8 BOM 便于 Excel 打开。<br>CSV includes test, source file, speed step, corresponding FV speeds, time, measured speed, displacement and force at original precision. Selected export follows the checkboxes, not the legend visibility. UTF-8 BOM supports Excel.</p>
+</section>
+<p id="error" class="status" role="alert"></p>
+</main>
+<script>
+const DATA = /*__DATA__*/;
+const COLORS = ['#16755d','#d17b2d','#4d72ad','#bd4e64','#8d65a5','#4f9296','#967042','#606b8c','#dc7057','#6c9950','#bc628c','#6a7c7c'];
+const $ = id => document.getElementById(id);
+const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const selected = id => [...$(id).querySelectorAll('input:checked')].map(input => Number(input.value));
+const plotConfig = {responsive:true, displaylogo:false, toImageButtonOptions:{format:'png',filename:'damping_force_curve'}};
+const layout = (x, y) => ({
+  margin:{l:70,r:25,t:20,b:65}, hovermode:'closest', paper_bgcolor:'#fff', plot_bgcolor:'#fff',
+  xaxis:{title:{text:x},zeroline:true,zerolinecolor:'#899e92',gridcolor:'#e9efeb'},
+  yaxis:{title:{text:y},zeroline:true,zerolinecolor:'#899e92',gridcolor:'#e9efeb'},
+  legend:{orientation:'h',y:-0.22}, autosize:true
+});
+function checkbox(container, value, text, checked) {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'checkbox'; input.value = value; input.checked = checked;
+  label.append(input, document.createTextNode(text));
+  $(container).append(label);
+}
+function renderFV() {
+  const traces = [];
+  selected('fv-controls').forEach(i => {
+    const test = DATA[i];
+    [['压缩 / Compression',4,5,true,'diamond'],['复原 / Rebound',2,3,false,'circle']].forEach(([direction,x,y,compression,symbol]) => {
+      const speed = row => compression ? Math.abs(Number(row[x])) : Number(row[x]);
+      const points = [...test.fv].sort((a,b) => speed(a)-speed(b));
+      traces.push({x:points.map(speed),y:points.map(r=>Number(r[y])),type:'scatter',mode:'lines+markers',
+        name:test.name+' · '+direction,line:{color:COLORS[i % COLORS.length],dash:'solid'},marker:{size:8,symbol},
+        hovertemplate:'速度 / Speed %{x:.3f} m/s<br>力 / Force %{y} N<extra>%{fullData.name}</extra>'});
+    });
+  });
+  Plotly.react('fv-plot',traces,layout('速度 / Speed (m/s)','力 / Force (N)'),plotConfig);
+}
+function selectedCurves(all=false) {
+  const tests = all ? DATA.map((_,i)=>i) : selected('fs-tests');
+  const speeds = all ? null : selected('fs-speeds');
+  return tests.flatMap(i=>DATA[i].fs.map((curve,j)=>({test:DATA[i],curve,i,j}))
+    .filter(item=>speeds === null || speeds.includes(item.j)));
+}
+function renderFS() {
+  const curves = selectedCurves();
+  const count = curves.reduce((n,c)=>n+c.curve.rows.length,0);
+  $('fs-count').textContent = `当前选择 ${curves.length} 条曲线，共 ${count} 个采样点。 / Selected: ${curves.length} curves, ${count} samples.`;
+  const traces = curves.map(({test,curve,i,j})=>{
+    const row = test.fv[j];
+    return {x:curve.rows.map(r=>Number(r[7])),y:curve.rows.map(r=>Number(r[6])),
+      customdata:curve.rows.map(r=>[r[0],r[5]]),type:'scatter',mode:'lines',
+      name:`${test.name} · ${curve.file}`,
+      line:{color:COLORS[(i*4+j)%COLORS.length],width:1.6},
+      hovertemplate:`位移 / Displacement %{x:.6f} mm<br>力 / Force %{y:.6f} N<br>时间 / Time %{customdata[0]} s<br>实测速度 / Measured speed %{customdata[1]} m/s<br>FV 复原 / Rebound ${row[2]} m/s<br>FV 压缩 / Compression ${row[4]} m/s<extra>%{fullData.name}</extra>`};
+  });
+  const fsLayout = layout('位移 / Displacement (mm)','力 / Force (N)');
+  fsLayout.legend = {orientation:'v',x:1.02,xanchor:'left',y:1,yanchor:'top'};
+  Plotly.react('fs-plot',traces,fsLayout,plotConfig);
+}
+function exportCsv(all) {
+  const curves = selectedCurves(all);
+  if (!curves.length) { $('error').textContent = '请至少选择一条 FS 曲线后再导出。 / Select at least one FS curve to export.'; return; }
+  $('error').textContent = '';
+  const rows = [['测试 / Test','源文件 / Source file','档位 / Speed step','频率 / Frequency (Hz)','复原速度 / Rebound speed (m/s)','压缩速度 / Compression speed (m/s)','时间 / Time (s)','实测速度 / Measured speed (m/s)','位移 / Displacement (mm)','力 / Force (N)']];
+  curves.forEach(({test,curve,j}) => curve.rows.forEach(r => rows.push([test.name,curve.file,j+1,test.fv[j][0],test.fv[j][2],test.fv[j][4],r[0],r[5],r[7],r[6]])));
+  const csv = '\ufeff'+rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(',')).join('\r\n')+'\r\n';
+  const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const a = document.createElement('a'); a.href=url; a.download=all?'siqi_fs_all_data.csv':'siqi_fs_selected_data.csv'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function init() {
+  const count = DATA.reduce((n,t)=>n+t.fs.reduce((sum,c)=>sum+c.rows.length,0),0);
+  $('stats').innerHTML = `<span><strong>${DATA.length}</strong> 次测试 / tests</span><span><strong>${DATA.reduce((n,t)=>n+t.fs.length,0)}</strong> 条 FS 曲线 / FS curves</span><span><strong>${count.toLocaleString()}</strong> 个 FS 采样点 / FS samples</span>`;
+  DATA.forEach((test,i)=>{
+    checkbox('fv-controls',i,test.name,true); checkbox('fs-tests',i,test.name,i===0);
+    test.fv.forEach((row,j)=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=[test.name,j+1,...row].map(value=>`<td>${escapeHtml(value)}</td>`).join('');
+      $('fv-table').append(tr);
+    });
+  });
+  const maxSpeeds = Math.max(...DATA.map(t=>t.fs.length));
+  for(let i=0;i<maxSpeeds;i++) checkbox('fs-speeds',i,`Speed${i+1}`,true);
+  $('fv-controls').addEventListener('change',renderFV);
+  $('fs-tests').addEventListener('change',renderFS); $('fs-speeds').addEventListener('change',renderFS);
+  $('export-selected').addEventListener('click',()=>exportCsv(false)); $('export-all').addEventListener('click',()=>exportCsv(true));
+  renderFV(); renderFS();
+}
+try { init(); } catch (error) { $('error').textContent = '报告初始化失败 / Report initialization failed: '+error.message; console.error(error); }
+</script>
+</body>
+</html>

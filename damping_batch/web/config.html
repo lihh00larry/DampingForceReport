@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>产品配置 · 阻尼力数据分析</title>
+<style>
+:root{--ink:#18324b;--blue:#174f77;--teal:#168c8c;--red:#b74343;--line:#d7e3eb;--soft:#f2f6f9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--soft);color:var(--ink);font:15px/1.6 "Microsoft YaHei",Arial,sans-serif}
+.top{background:#173e5d;color:#fff;padding:24px 36px}
+.top h1{margin:0;font-size:26px}
+.top p{margin:5px 0 0;color:#d8e8f2}
+.top .app-version{margin:8px 0 0;color:#b7c9d6;font-size:13px}
+.top-actions{margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap}
+.top-actions a{display:inline-block;border:1px solid #8aa8bd;border-radius:999px;padding:6px 14px;color:#fff;text-decoration:none;font-size:13px;font-weight:700}
+.page{max-width:1280px;margin:auto;padding:26px 30px 60px}
+.layout{display:grid;grid-template-columns:280px 1fr;gap:18px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.page{padding:16px}}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 2px 10px #173e5d0d}
+.card h2{margin:0 0 12px;color:var(--blue);font-size:18px}
+.btn{border:1px solid #a8bfd0;border-radius:999px;padding:8px 16px;background:#fff;color:var(--blue);font-weight:700;cursor:pointer}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.danger{color:var(--red);border-color:#e0b4b4}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{border:1px solid #e2e9ee;border-radius:12px;padding:10px 12px;cursor:pointer;background:#fbfcfe}
+.item.active{border-color:#174f77;background:#edf5f8}
+.item strong{display:block;color:#174f77}
+.item span{color:#64788a;font-size:12px}
+.hint{color:#64788a;font-size:13px}
+.error{background:#fff0f0;color:#9d3737;border:1px solid #e9b5b5;border-radius:12px;padding:10px 12px;margin:10px 0}
+.ok{background:#edf8f5;color:#126a62;border:1px solid #bfe1d5;border-radius:12px;padding:10px 12px;margin:10px 0}
+.field{display:grid;gap:4px;margin:0 0 10px}
+.field label{font-weight:700;color:#29536f;font-size:13px}
+.field input[type=text]{border:1px solid #c5d5e0;border-radius:10px;padding:8px 10px;font:14px "Microsoft YaHei",Arial,sans-serif}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.tabs button{border:1px solid #c9d7e1;background:#fff;color:#31546d;border-radius:18px;padding:7px 13px;cursor:pointer;font-weight:700}
+.tabs button.active{background:#174f77;color:#fff;border-color:#174f77}
+.slot{display:none}
+.slot.active{display:block}
+.table-wrap{overflow:auto;border:1px solid #e2e9ee;border-radius:10px;margin:8px 0 14px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{border-bottom:1px solid #edf1f4;padding:5px 6px;text-align:center;vertical-align:top}
+th{background:#edf5f8;color:#31546d}
+td input{width:72px;border:1px solid #d5e0e8;border-radius:6px;padding:4px 6px;text-align:right}
+td input[readonly]{background:#f4f7f9;color:#4a6274}
+h3{margin:14px 0 6px;font-size:15px;color:#29536f}
+.two{color:#2878b5;font-weight:700}
+.hidden{display:none}
+.bounds{display:grid;gap:3px;text-align:left;min-width:118px}
+.bounds span{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;color:#31546d;font-size:11px}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>产品配置</h1>
+  <p>按前减 / 后减填写 Upper、Nominal、Lower。同一轴的左右图号共用一套标准，保存时会同时写入该轴全部图号。不需要每次启动都填写，这里随时可以新增或修改。</p>
+<p class="app-version">版本 1.7.23 · 2026年11月30日</p>
+  <p class="top-actions"><a href="/batch_portable/">返回</a></p>
+</header>
+<main class="page">
+  <div id="message"></div>
+  <div class="layout">
+    <section class="card">
+      <h2>已有产品</h2>
+      <p class="hint">分析与数据整理共用这一份产品配置。小米为出厂配置，可以修改，也可以恢复。</p>
+      <div class="row">
+        <button class="btn primary" id="btnNew" type="button">新增产品</button>
+        <button class="btn" id="btnReset" type="button">恢复小米出厂配置</button>
+      </div>
+      <div class="list" id="productList"></div>
+    </section>
+    <section class="card">
+      <h2 id="formTitle">新增产品配置</h2>
+      <div class="field"><label>产品名称</label><input id="prodName" type="text" placeholder="例如：某车型减振器"></div>
+      <div class="field"><label>配置编号</label><input id="prodId" type="text" placeholder="留空则自动生成"><span class="hint">已有配置请勿随意改编号。</span></div>
+      <div class="row">
+        <button class="btn" id="btnTemplate" type="button">下载规格模板</button>
+        <label class="btn" for="importFile">从 Excel 导入</label>
+        <input id="importFile" class="hidden" type="file" accept=".xlsx,.xlsm">
+        <button class="btn" id="btnCopySlot" type="button">复制当前轴规格到另一轴</button>
+      </div>
+      <p class="hint">同一位置可填写多个图号，用逗号分隔。上下限单位为 N。按绝对值：Upper 是绝对值更大的一侧（压缩更负），Lower 是更靠近 0 的一侧。压缩一般为负数。Nominal 由 Upper 与 Lower 自动取中。0.131 / 0.524 为两电两速点。</p>
+      <div class="tabs" id="slotTabs"></div>
+      <div id="slots"></div>
+      <div class="row">
+        <button class="btn primary" id="btnSave" type="button">保存配置</button>
+        <button class="btn danger" id="btnDelete" type="button">删除此产品</button>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+const CURRENTS=['0.03A','1.1A','1.9A'];
+const SPEEDS=[0.052,0.131,0.262,0.393,0.524,1.048];
+const SLOTS=[
+  {slot:'front-left',label:'前左',position:'front'},
+  {slot:'front-right',label:'前右',position:'front'},
+  {slot:'rear-left',label:'后左',position:'rear'},
+  {slot:'rear-right',label:'后右',position:'rear'}
+];
+const POSITIONS=[
+  {id:'front',label:'前减',slots:['front-left','front-right']},
+  {id:'rear',label:'后减',slots:['rear-left','rear-right']}
+];
+const KNOWN_STEMS={
+  'front-left':['SQE724962E','EQ70212E'],
+  'front-right':['SQE724951E','EQ70211E'],
+  'rear-left':['SQA700582E','AQ70802E'],
+  'rear-right':['SQA700571E','AQ70801E']
+};
+const $=s=>document.querySelector(s);
+const show=(t,ok)=>{const el=$('#message'); el.innerHTML=t?`<div class="${ok?'ok':'error'}">${t}</div>`:''};
+let catalog=null, activePosition='front', editingId='', previousDrawings=[];
+
+function stemOf(code){
+  return String(code||'').trim().toUpperCase().replace(/[-_]?0$/i,'').replace(/[-_]?5$/i,'');
+}
+function slotForCode(code, fallback, prior){
+  const raw=String(code||'').trim();
+  const stem=stemOf(raw);
+  for(const d of prior||[]){
+    if((d.codes||[]).some(c=>String(c).trim()===raw || stemOf(c)===stem)) return d.slot;
+  }
+  for(const [slot,stems] of Object.entries(KNOWN_STEMS)){
+    if(stems.includes(stem) || stems.includes(raw.toUpperCase())) return slot;
+  }
+  return fallback;
+}
+function emptyLimits(){
+  const out={};
+  for(const c of CURRENTS){
+    out[c]=[];
+    for(const dir of ['R','C']) for(const speed of SPEEDS) out[c].push({direction:dir,speed,lsl:'',usl:''});
+  }
+  return out;
+}
+function midpoint(lo,hi){
+  const a=Number(lo), b=Number(hi);
+  if(!Number.isFinite(a)||!Number.isFinite(b)) return '';
+  const mid=(a+b)/2;
+  return Number.isInteger(mid)?String(mid):String(Math.round(mid*1000)/1000);
+}
+function forceBounds(lsl,usl){
+  if(lsl==null||usl==null||lsl==='') return [null,null];
+  const a=Number(lsl), b=Number(usl);
+  if(!Number.isFinite(a)||!Number.isFinite(b)) return [null,null];
+  return Math.abs(b)>=Math.abs(a) ? [usl,lsl] : [lsl,usl];
+}
+function algebraicStore(lower,upper){
+  if(lower==null||upper==null||lower===''||upper==='') return [lower,upper];
+  const a=Number(lower), b=Number(upper);
+  if(!Number.isFinite(a)||!Number.isFinite(b)) return [lower,upper];
+  return a<=b ? [lower,upper] : [upper,lower];
+}
+function bindMidpoints(root){
+  (root||document).querySelectorAll('input[data-edge="usl"],input[data-edge="lsl"]').forEach(inp=>{
+    inp.oninput=()=>{
+      const key=inp.dataset.base;
+      const lo=document.querySelector(`[data-k="${key}|lsl"]`);
+      const hi=document.querySelector(`[data-k="${key}|usl"]`);
+      const mid=document.querySelector(`[data-k="${key}|nom"]`);
+      if(mid) mid.value=midpoint(lo&&lo.value, hi&&hi.value);
+    };
+  });
+}
+function renderList(){
+  const host=$('#productList');
+  host.innerHTML=(catalog.products||[]).map(p=>{
+    const byPos={front:[],rear:[]};
+    for(const d of p.drawings||[]){
+      const pos=(d.slot||'').startsWith('rear')?'rear':'front';
+      byPos[pos].push(...(d.codes||[]));
+    }
+    const codes=[
+      byPos.front.length?`前减 ${[...new Set(byPos.front)].join(' / ')}`:'',
+      byPos.rear.length?`后减 ${[...new Set(byPos.rear)].join(' / ')}`:''
+    ].filter(Boolean).join('；')||'尚未填写图号';
+    return `<div class="item ${p.id===editingId?'active':''}" data-id="${p.id}"><strong>${p.name}${p.builtin?'（出厂）':''}</strong><span>${codes}</span></div>`;
+  }).join('');
+  host.querySelectorAll('.item').forEach(el=>el.onclick=()=>loadProduct(el.dataset.id));
+}
+function positionForm(pos){
+  return `<div class="slot ${pos.id===activePosition?'active':''}" data-position="${pos.id}">
+    <div class="field"><label>${pos.label} 图号</label><input type="text" data-codes="${pos.id}" placeholder="同一轴左右图号可写在一起，用逗号分隔"></div>
+    ${CURRENTS.map(cur=>`<h3>${cur}</h3><div class="table-wrap"><table><thead><tr><th>方向</th>${SPEEDS.map(s=>`<th>${s} m/s${s===0.131||s===0.524?' <span class="two">两电两速</span>':''}</th>`).join('')}</tr></thead><tbody>
+      ${['R','C'].map(dir=>`<tr><th>${dir==='R'?'Rebound 复原':'Compression 压缩'}</th>${SPEEDS.map(speed=>`<td><div class="bounds">
+        <span>Upper <input data-k="${pos.id}|${cur}|${dir}|${speed}|usl" data-edge="usl" data-base="${pos.id}|${cur}|${dir}|${speed}" inputmode="decimal"></span>
+        <span>Nominal <input data-k="${pos.id}|${cur}|${dir}|${speed}|nom" readonly tabindex="-1"></span>
+        <span>Lower <input data-k="${pos.id}|${cur}|${dir}|${speed}|lsl" data-edge="lsl" data-base="${pos.id}|${cur}|${dir}|${speed}" inputmode="decimal"></span>
+      </div></td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>`).join('')}
+  </div>`;
+}
+function buildForm(){
+  $('#slotTabs').innerHTML=POSITIONS.map(s=>`<button type="button" data-position="${s.id}" class="${s.id===activePosition?'active':''}">${s.label}</button>`).join('');
+  $('#slots').innerHTML=POSITIONS.map(positionForm).join('');
+  bindMidpoints(document);
+  $('#slotTabs').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
+    activePosition=btn.dataset.position;
+    $('#slotTabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===btn));
+    document.querySelectorAll('.slot').forEach(el=>el.classList.toggle('active',el.dataset.position===activePosition));
+  });
+}
+function firstLimits(drawings){
+  for(const d of drawings||[]){
+    const limits=d.limits||{};
+    if(CURRENTS.some(cur=>(limits[cur]||[]).some(it=>it&&(it.lsl!=null||it.usl!=null)))) return limits;
+  }
+  return emptyLimits();
+}
+function fillForm(product){
+  editingId=product&&product.id||'';
+  previousDrawings=(product&&product.drawings)||[];
+  $('#prodName').value=product&&product.name||'';
+  $('#prodId').value=editingId;
+  $('#prodId').disabled=!!(product&&product.builtin);
+  $('#formTitle').textContent=editingId?'编辑产品配置':'新增产品配置';
+  $('#btnDelete').style.display=editingId?'inline-block':'none';
+  const bySlot={};
+  for(const d of previousDrawings) bySlot[d.slot]=d;
+  for(const pos of POSITIONS){
+    const drawings=pos.slots.map(s=>bySlot[s]).filter(Boolean);
+    const codes=[];
+    for(const d of drawings) for(const c of d.codes||[]) if(!codes.includes(c)) codes.push(c);
+    const codesInput=document.querySelector(`[data-codes="${pos.id}"]`);
+    if(codesInput) codesInput.value=codes.join(', ');
+    const limits=firstLimits(drawings);
+    for(const cur of CURRENTS){
+      const lookup={};
+      for(const item of (limits[cur]||[])) lookup[`${item.direction}|${item.speed}`]=item;
+      for(const dir of ['R','C']) for(const speed of SPEEDS){
+        const item=lookup[`${dir}|${speed}`]||{};
+        const lo=document.querySelector(`[data-k="${pos.id}|${cur}|${dir}|${speed}|lsl"]`);
+        const hi=document.querySelector(`[data-k="${pos.id}|${cur}|${dir}|${speed}|usl"]`);
+        const mid=document.querySelector(`[data-k="${pos.id}|${cur}|${dir}|${speed}|nom"]`);
+        const [upper,lower]=forceBounds(item.lsl, item.usl);
+        if(lo) lo.value=lower==null?'':lower;
+        if(hi) hi.value=upper==null?'':upper;
+        if(mid) mid.value=midpoint(lo&&lo.value, hi&&hi.value);
+      }
+    }
+  }
+  renderList();
+}
+function readPositionLimits(posId){
+  const limits={};
+  for(const cur of CURRENTS){
+    limits[cur]=[];
+    for(const dir of ['R','C']) for(const speed of SPEEDS){
+      const lo=document.querySelector(`[data-k="${posId}|${cur}|${dir}|${speed}|lsl"]`).value.trim();
+      const hi=document.querySelector(`[data-k="${posId}|${cur}|${dir}|${speed}|usl"]`).value.trim();
+      const lower=lo===''?null:Number(lo), upper=hi===''?null:Number(hi);
+      const stored=algebraicStore(lower,upper);
+      limits[cur].push({direction:dir,speed,lsl:stored[0],usl:stored[1]});
+    }
+  }
+  return limits;
+}
+function readForm(){
+  const drawings=[];
+  for(const pos of POSITIONS){
+    const codes=(document.querySelector(`[data-codes="${pos.id}"]`).value||'').split(/[,;，；、\s]+/).map(s=>s.trim()).filter(Boolean);
+    const limits=readPositionLimits(pos.id);
+    const grouped={};
+    for(const slot of pos.slots) grouped[slot]=[];
+    const fallback=pos.slots[0];
+    for(const code of codes){
+      let slot=slotForCode(code, fallback, previousDrawings);
+      if(!pos.slots.includes(slot)) slot=fallback;
+      grouped[slot].push(code);
+    }
+    for(const slot of pos.slots){
+      drawings.push({slot,codes:grouped[slot],limits:JSON.parse(JSON.stringify(limits))});
+    }
+  }
+  return {id:$('#prodId').value.trim(), name:$('#prodName').value.trim(), drawings};
+}
+async function refresh(){
+  const r=await fetch('/batch_portable/api/products'); const d=await r.json();
+  if(!r.ok) throw Error(d.error||'无法读取产品配置');
+  catalog=d;
+  if(editingId && d.products.some(p=>p.id===editingId)) loadProduct(editingId,false);
+  else renderList();
+}
+function loadProduct(id, rebuild=true){
+  const product=catalog.products.find(p=>p.id===id);
+  if(!product) return;
+  if(rebuild) fillForm(product);
+  else { editingId=id; renderList(); }
+}
+$('#btnNew').onclick=()=>{editingId=''; previousDrawings=[]; $('#prodId').disabled=false; fillForm({name:'',id:'',drawings:[]}); show('');};
+$('#btnSave').onclick=async()=>{
+  const payload=readForm();
+  if(!payload.name) return show('请填写产品名称。');
+  if(!payload.drawings.some(d=>d.codes.length)) return show('请至少填写一个图号。');
+  try{
+    const url=payload.id?`/batch_portable/api/products/${encodeURIComponent(payload.id)}`:'/batch_portable/api/products';
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json(); if(!r.ok) throw Error(d.error||'保存失败');
+    catalog=d.catalog; editingId=d.product.id; fillForm(d.product); show(`已保存「${d.product.name}」。同一轴的左右图号已写入同一套 Upper / Nominal / Lower，之后数据整理与分析都会使用这份配置。`,true);
+  }catch(e){ show(e.message); }
+};
+$('#btnDelete').onclick=async()=>{
+  if(!editingId) return;
+  if(!confirm('确定删除该产品配置？分析与数据整理将不再使用这套图号和上下限。')) return;
+  try{
+    const r=await fetch(`/batch_portable/api/products/${encodeURIComponent(editingId)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete'})});
+    const d=await r.json(); if(!r.ok) throw Error(d.error||'删除失败');
+    catalog=d.catalog; editingId=''; fillForm({name:'',id:'',drawings:[]}); show('已删除该产品配置。',true);
+  }catch(e){ show(e.message); }
+};
+$('#btnReset').onclick=async()=>{
+  if(!confirm('把「小米」恢复为出厂图号和上下限？')) return;
+  try{
+    const r=await fetch('/batch_portable/api/products/xiaomi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reset'})});
+    const d=await r.json(); if(!r.ok) throw Error(d.error||'恢复失败');
+    catalog=d.catalog; loadProduct('xiaomi'); fillForm(catalog.products.find(p=>p.id==='xiaomi')); show('已恢复小米出厂配置。',true);
+  }catch(e){ show(e.message); }
+};
+$('#btnTemplate').onclick=()=>{
+  const id=$('#prodId').value.trim();
+  location.href='/batch_portable/api/spec-template.xlsx'+(id?('?productId='+encodeURIComponent(id)):'');
+};
+$('#importFile').onchange=async()=>{
+  const f=$('#importFile').files[0]; if(!f) return;
+  const fd=new FormData(); fd.append('file',f,f.name); fd.append('name',$('#prodName').value.trim());
+  try{
+    const r=await fetch('/batch_portable/api/import-specs',{method:'POST',body:fd});
+    const d=await r.json(); if(!r.ok) throw Error(d.error||'导入失败');
+    d.product.id=$('#prodId').value.trim();
+    fillForm(d.product);
+    show('已从 Excel 读入规格。同一轴将按左侧（或已有值）展示，保存时左右图号会写成同一套标准，请核对后点保存。',true);
+  }catch(e){ show(e.message); }
+  finally { $('#importFile').value=''; }
+};
+$('#btnCopySlot').onclick=()=>{
+  const src=activePosition==='front'?'front':'rear';
+  const dst=src==='front'?'rear':'front';
+  const srcLabel=src==='front'?'前减':'后减';
+  const dstLabel=dst==='front'?'前减':'后减';
+  for(const cur of CURRENTS) for(const dir of ['R','C']) for(const speed of SPEEDS){
+    for(const edge of ['lsl','usl']){
+      const a=document.querySelector(`[data-k="${src}|${cur}|${dir}|${speed}|${edge}"]`);
+      const b=document.querySelector(`[data-k="${dst}|${cur}|${dir}|${speed}|${edge}"]`);
+      if(a&&b) b.value=a.value;
+    }
+    const mid=document.querySelector(`[data-k="${dst}|${cur}|${dir}|${speed}|nom"]`);
+    const lo=document.querySelector(`[data-k="${dst}|${cur}|${dir}|${speed}|lsl"]`);
+    const hi=document.querySelector(`[data-k="${dst}|${cur}|${dir}|${speed}|usl"]`);
+    if(mid) mid.value=midpoint(lo&&lo.value, hi&&hi.value);
+  }
+  show(`已将${srcLabel}的 Upper / Lower 复制到${dstLabel}，尚未保存。`,true);
+};
+buildForm();
+refresh().then(()=>{
+  const first=(catalog.products||[])[0];
+  if(first){ fillForm(first); }
+}).catch(e=>show(e.message));
+</script>
+</body>
+</html>

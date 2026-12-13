@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>阻尼力可视化工具 - Web 版</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/pickr/nano.min.css') }}" />
+    <!-- tokens.css 必须最后加载：通用组件（按钮/表单/表格/面板/badge/notice）
+         全部由它接管，同特异性下后者胜；页面特有布局留在 styles.css。 -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}" />
+    <script src="{{ url_for('static', filename='local-decrypt.js') }}"></script>
+    {% if has_data %}
+    <!-- Plotly.js 本地加载，切换后端时无需重新整页加载 -->
+    <script src="{{ url_for('static', filename='plotly.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/pickr/pickr.min.js') }}"></script>
+    {% endif %}
+  </head>
+  <body>
+    <div class="app-layout">
+
+      <!-- ─── 顶部标题栏 ─────────────────────────────────────────── -->
+      <header class="app-header">
+        <h1>阻尼力可视化工具 <span class="badge">Web 版</span></h1>
+        <p>{{ analysis_mode_desc if analysis_mode_desc else '上传数据文件并生成图表与报告' }}</p>
+        <div class="mode-row">
+          <span class="mode-pill">当前模式：{{ analysis_mode_label }}</span>
+          <!-- 「切换数据类型」是导航，不是主操作：次级按钮，不再是橙渐变 CTA -->
+          <a class="btn btn-sm" href="{{ url_for('select_mode') }}">切换数据类型</a>
+          <span class="version-tag">版本：{{ app_version }}</span>
+        </div>
+      </header>
+
+      <!-- ─── 提示信息 ──────────────────────────────────────────── -->
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <div class="alerts">
+            {% for msg in messages %}
+              <div class="alert">{{ msg }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <!-- ─── 上传表单（首屏唯一主操作：开始分析） ──────────────── -->
+      <section class="panel upload-panel">
+        <form id="analyze-form" action="{{ url_for('analyze') }}" method="post" enctype="multipart/form-data" class="upload-form">
+          <div class="upload-row">
+            <label class="file-label" for="files">
+              <span>选择数据文件（可多选）</span>
+              <input id="files" name="files" type="file" multiple accept="{{ file_accept if file_accept else '.dpd' }}" />
+            </label>
+            {% if allow_folder_upload %}
+            <label class="file-label" for="folder_files">
+              <span>选择数据文件夹</span>
+              <input id="folder_files" name="folder_files" type="file" webkitdirectory directory multiple
+                     onchange="previewFolder(this)" />
+            </label>
+            {% else %}
+            <label class="file-label disabled" for="folder_files_disabled">
+              <span>选择数据文件夹（当前模式不可用）</span>
+              <input id="folder_files_disabled" type="file" disabled />
+            </label>
+            {% endif %}
+            <span id="folder-preview" class="folder-preview"></span>
+            <!-- 主操作靠右独立成组：「追加到当前分析」降为次级，不与主操作并列 -->
+            <div class="upload-actions">
+              <button type="submit" name="analyze_mode" value="replace" class="btn-primary">开始分析</button>
+              {% if has_data %}
+              <button type="submit" name="analyze_mode" value="append" class="btn-secondary">追加到当前分析</button>
+              {% endif %}
+            </div>
+          </div>
+          <!-- 低频配置：图表后端是配置项不是每次上传的决策点，收进折叠区。
+               radio 仍在 <form> 内，折叠不影响提交。 -->
+          <details class="upload-advanced">
+            <summary>高级选项 · 图表后端</summary>
+            <div class="backend-row">
+              {% set current_backend = plot_backend if plot_backend else 'plotly' %}
+              <label><input type="radio" name="plot_backend" value="plotly" {% if current_backend == 'plotly' %}checked{% endif %} /> Plotly</label>
+              <label><input type="radio" name="plot_backend" value="matplotlib" {% if current_backend == 'matplotlib' %}checked{% endif %} /> Matplotlib</label>
+            </div>
+          </details>
+          <p class="upload-hint">{{ upload_hint if upload_hint else '请按当前模式上传文件' }}</p>
+        </form>
+      </section>
+
+      {% if has_data %}
+
+      <!-- ─── 文件摘要（L2 次级操作区：导出组 / 工具组 / 列表组 / 危险组） ── -->
+      <section class="panel summary-panel">
+        <div class="summary-header">
+          <h2 id="parsed-count-title">已解析 <strong>{{ parsed_count }}</strong> {{ parsed_count_label if parsed_count_label else '个文件' }}</h2>
+          <span class="badge badge--neutral" id="backend-badge">当前后端：{{ 'Plotly' if plot_backend == 'plotly' else 'Matplotlib' }}</span>
+          <!-- 导出组：三枚同权重次级按钮，靠右 -->
+          <div class="export-bar">
+            <a id="export-html-link" href="{{ url_for('export_html') }}" class="btn btn-sm" data-busy-export="1" data-busy-message="正在导出 HTML 报告，请稍候...">导出 HTML 报告</a>
+            <a id="export-csv-link" href="{{ url_for('export_csv') }}" class="btn btn-sm" data-busy-export="1" data-busy-message="正在导出特征曲线 CSV，请稍候...">导出特征曲线 CSV</a>
+            <a id="export-batch-link" href="{{ url_for('export_batch') }}" class="btn btn-sm" data-busy-export="1" data-busy-message="正在打包导出 ZIP，请稍候...">批量导出 ZIP</a>
+          </div>
+        </div>
+
+        <!-- 两组：数据操作（作用于选中行） / 列表视图（筛选与分页），组间一条分隔线 -->
+        <div class="summary-toolbar">
+          <div class="toolbar-group">
+            <span class="toolbar-group__label">文件操作</span>
+            <button id="btn-draw-selected" type="button" class="btn-ghost btn-sm" onclick="drawSelectedFiles()">画选中文件</button>
+            <button id="btn-delete-selected" type="button" class="btn-ghost btn-sm" onclick="deleteSelectedFiles()">删除选中</button>
+            <button id="btn-refresh-current" type="button" class="btn-ghost btn-sm" onclick="refreshCurrentTab()">刷新当前图表</button>
+            <button id="btn-add-custom-col" type="button" class="btn-ghost btn-sm" onclick="addCustomColumn()">添加自定义列</button>
+            <button type="button" class="btn-ghost btn-sm pin-first-col-btn" onclick="togglePinnedFirstCol()">固定首列：开</button>
+          </div>
+          <div class="toolbar-group">
+            <span class="toolbar-group__label">列表视图</span>
+            <div class="summary-list-controls">
+              <label>列表模式
+                <select id="summary-list-mode" onchange="setSummaryListMode(this.value)">
+                  <option value="all">全部显示</option>
+                  <option value="paged">分页显示</option>
+                </select>
+              </label>
+              <label id="summary-page-size-wrap">每页
+                <select id="summary-page-size" onchange="setSummaryPageSize(this.value)">
+                  <option value="20">20</option>
+                  <option value="50" selected>50</option>
+                  <option value="100">100</option>
+                  <option value="200">200</option>
+                </select>
+                行
+              </label>
+              <button id="summary-page-prev" type="button" class="btn-ghost btn-sm" onclick="changeSummaryPage(-1)">上一页</button>
+              <span id="summary-page-indicator" class="summary-page-indicator">-/-</span>
+              <button id="summary-page-next" type="button" class="btn-ghost btn-sm" onclick="changeSummaryPage(1)">下一页</button>
+            </div>
+            {% if analysis_mode == 'prod' %}
+            <div class="summary-view-toggle" id="prod-summary-toggle">
+              <button type="button" class="btn-secondary btn-sm" data-view="compact" onclick="setProdSummaryView('compact')">简洁视图</button>
+              <button type="button" class="btn-secondary btn-sm" data-view="full" onclick="setProdSummaryView('full')">完整视图</button>
+            </div>
+            {% endif %}
+            <input id="file-filter-input" class="input" type="text" placeholder="按文件名筛选（包含）" aria-label="按文件名筛选文件摘要" oninput="applySummaryFilters()" />
+            <div id="custom-filter-wrap" class="custom-filter-wrap"></div>
+          </div>
+        </div>
+
+        <div id="summary-table-wrap" role="region" aria-label="已解析文件摘要表">
+          {{ summary_table_html | safe }}
+        </div>
+
+        <!-- 危险操作：与导出/工具组结构性隔离（分组标题 + 分隔线 + ≥24px 间距），
+             不依赖颜色区分。onsubmit 是 HTML 属性级确认，不改内联脚本。 -->
+        <div class="danger-zone">
+          <div class="danger-zone__text">
+            <span class="danger-zone__title">危险操作</span>
+            <span class="hint">清除当前已解析的全部文件与图表数据，不可撤销，也不保留备份。</span>
+          </div>
+          <form action="{{ url_for('clear_all') }}" method="post" class="inline-form" onsubmit="return confirm('将清除当前全部已解析数据，且不可撤销。确认继续？')">
+            <button type="submit" class="btn-danger">清除全部（不可撤销）</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ─── 标签页导航 ────────────────────────────────────────── -->
+      <nav class="tabs-nav">
+        <button class="tab-btn active" data-tab="main"       onclick="showTab('main')">主视图</button>
+        <button class="tab-btn"        data-tab="curve"      onclick="showTab('curve')">特征曲线</button>
+        <button class="tab-btn"        data-tab="sdf"        onclick="showTab('sdf')">位移-阻尼力</button>
+        <button class="tab-btn"        data-tab="vdf"        onclick="showTab('vdf')">速度-阻尼力</button>
+        <button class="tab-btn"        data-tab="datatable"  onclick="showTab('datatable')">数据表格</button>
+      </nav>
+
+      <!-- ══════════════════════════════════════════════════════════
+           标签页 1 ：主视图（特征曲线 + SDF/VDF）
+      ══════════════════════════════════════════════════════════ -->
+      <section id="tab-main" class="tab-panel active panel">
+        <div id="main-content-wrap">
+        <div class="main-top">
+          <h3 class="chart-title">特征曲线</h3>
+          <div id="main-curve-wrap">{{ main_curve_html | safe }}</div>
+        </div>
+        <div class="main-bottom {% if plot_backend == 'plotly' %}main-bottom-stacked{% endif %}">
+          <div class="main-col">
+            <h3 class="chart-title">位移-阻尼力</h3>
+            <div id="main-sdf-wrap">{{ main_sdf_html | safe }}</div>
+          </div>
+          <div class="main-col">
+            <h3 class="chart-title">速度-阻尼力</h3>
+            <div id="main-vdf-wrap">{{ main_vdf_html | safe }}</div>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════
+           标签页 2 ：特征曲线（独立全屏）
+      ══════════════════════════════════════════════════════════ -->
+      <section id="tab-curve" class="tab-panel panel" style="display:none">
+        <div id="curve-content-wrap">{{ curve_tab_html | safe }}</div>
+        <div class="ref-curve-panel">
+          <h3>力值标准表（仅特征曲线）</h3>
+          <details class="ref-help-details">
+            <summary>标准表填写说明（RS = 复原速度，CS = 压缩速度）</summary>
+            <p class="ref-help">RS = Rebound Speed（复原速度），CS = Compression Speed（压缩速度）。支持多行“速度”类型：速度组一致的力值可共享同一速度行；速度组不一致时可新增速度行并让后续力值行绑定该速度组。断网时若 Pickr 不可用，将自动回退原生颜色选择。</p>
+          </details>
+          <div class="ref-row">
+            <label>表格名称 <input id="ref-table-name" class="ref-input" type="text" placeholder="输入表格名称" /></label>
+            <button type="button" class="btn btn-sm" onclick="newRefTableDraft()">新建表格</button>
+            <button type="button" class="btn btn-sm" onclick="addRefSampleTable()">添加案例表格</button>
+            <button type="button" class="btn-primary" onclick="saveRefTable()">保存当前表格</button>
+          </div>
+          <div class="ref-row">
+            <button type="button" class="btn-ghost btn-sm" onclick="addRefRow('speed')">+ 速度行</button>
+            <button type="button" class="btn-ghost btn-sm" onclick="addRefRow('standard')">+ 力值标准行</button>
+            <button type="button" class="btn-ghost btn-sm" onclick="changeSpeedCols(1)">+ RS/CS列</button>
+            <button type="button" class="btn-ghost btn-sm" onclick="changeSpeedCols(-1)">- RS/CS列</button>
+            <button type="button" class="btn-ghost btn-sm" onclick="copyRefGrid()">复制表格数据</button>
+            <button type="button" class="btn-ghost btn-sm" onclick="document.getElementById('ref-csv-file').click()">导入标准曲线 CSV</button>
+            <a href="{{ url_for('export_ref_curves_csv') }}" class="btn btn-sm" data-busy-export="1" data-busy-message="正在导出标准曲线 CSV，请稍候...">导出标准曲线 CSV</a>
+            <input id="ref-csv-file" type="file" accept=".csv" style="display:none" onchange="importRefCurvesCsv(this)" />
+          </div>
+          <div class="table-scroll">
+            <table id="ref-curve-table" class="summary-table">
+              <thead id="ref-curve-head"></thead>
+              <tbody id="ref-curve-body"></tbody>
+            </table>
+          </div>
+          <div class="ref-row">
+            <button id="ref-delete-btn" type="button" class="btn-danger btn-sm" onclick="deleteCurrentRefTable()">删除当前表格</button>
+          </div>
+          <ul id="ref-curve-list" class="ref-curve-list"></ul>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════
+           标签页 3 ：位移-阻尼力（合并 / 分别切换）
+      ══════════════════════════════════════════════════════════ -->
+      <section id="tab-sdf" class="tab-panel panel" style="display:none">
+        <div id="sdf-content-wrap">
+        <div class="mode-bar">
+          <button class="mode-btn active" data-type="sdf" data-mode="merged"
+                  onclick="setMode('sdf','merged')">合并显示</button>
+          <button class="mode-btn" data-type="sdf" data-mode="separate"
+                  onclick="setMode('sdf','separate')">分别显示</button>
+        </div>
+        <div id="sdf-merged-panel">
+          {{ sdf_merged_html | safe }}
+        </div>
+        <div id="sdf-separate-panel" style="display:none">
+          {% for item in sdf_separate_items %}
+          <div class="sep-chart-block">
+            {{ item.html | safe }}
+          </div>
+          {% endfor %}
+          {% if not sdf_separate_items %}
+          <p class="no-data">无原始数据，无法分别显示。</p>
+          {% endif %}
+        </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════
+           标签页 4 ：速度-阻尼力（合并 / 分别切换）
+      ══════════════════════════════════════════════════════════ -->
+      <section id="tab-vdf" class="tab-panel panel" style="display:none">
+        <div id="vdf-content-wrap">
+        <div class="mode-bar">
+          <button class="mode-btn active" data-type="vdf" data-mode="merged"
+                  onclick="setMode('vdf','merged')">合并显示</button>
+          <button class="mode-btn" data-type="vdf" data-mode="separate"
+                  onclick="setMode('vdf','separate')">分别显示</button>
+        </div>
+        <div id="vdf-merged-panel">
+          {{ vdf_merged_html | safe }}
+        </div>
+        <div id="vdf-separate-panel" style="display:none">
+          {% for item in vdf_separate_items %}
+          <div class="sep-chart-block">
+            {{ item.html | safe }}
+          </div>
+          {% endfor %}
+          {% if not vdf_separate_items %}
+          <p class="no-data">无原始数据，无法分别显示。</p>
+          {% endif %}
+        </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════
+           标签页 5 ：数据表格
+      ══════════════════════════════════════════════════════════ -->
+      <section id="tab-datatable" class="tab-panel panel" style="display:none">
+        <div class="table-toolbar">
+          <h3>特征曲线数据（R_DF / C_DF / R_V / C_V）</h3>
+          <div class="table-actions">
+            <button type="button" class="btn-ghost btn-sm pin-first-col-btn" onclick="togglePinnedFirstCol()">固定首列：开</button>
+            <div class="summary-list-controls">
+              <label>列表模式
+                <select id="data-list-mode" onchange="setDataListMode(this.value)">
+                  <option value="all">全部显示</option>
+                  <option value="paged">分页显示</option>
+                </select>
+              </label>
+              <label id="data-page-size-wrap">每页
+                <select id="data-page-size" onchange="setDataPageSize(this.value)">
+                  <option value="20">20</option>
+                  <option value="50" selected>50</option>
+                  <option value="100">100</option>
+                  <option value="200">200</option>
+                </select>
+                行
+              </label>
+              <button id="data-page-prev" type="button" class="btn-ghost btn-sm" onclick="changeDataPage(-1)">上一页</button>
+              <span id="data-page-indicator" class="summary-page-indicator">-/-</span>
+              <button id="data-page-next" type="button" class="btn-ghost btn-sm" onclick="changeDataPage(1)">下一页</button>
+            </div>
+            <button class="btn-ghost btn-sm" onclick="copyTableData()">复制数据</button>
+            <a id="export-csv-link-tab" href="{{ url_for('export_csv') }}" class="btn btn-sm" data-busy-export="1" data-busy-message="正在导出 CSV，请稍候...">导出 CSV</a>
+          </div>
+        </div>
+        <div id="datatable-wrap" role="region" aria-label="特征曲线数据表">{{ table_html | safe }}</div>
+      </section>
+
+      {% endif %}
+    </div><!-- /.app-layout -->
+
+    <div id="busy-overlay" class="busy-overlay" aria-hidden="true" style="display:none">
+      <div class="busy-card" role="status" aria-live="polite">
+        <div class="busy-spinner"></div>
+        <div id="busy-message" class="busy-message">正在运行，请稍候...</div>
+      </div>
+    </div>
+
+    <script>
+      (function() {
+        var busyDepth = 0;
+        var busyShownAt = 0;
+        var busyHideTimer = null;
+        var BUSY_MIN_VISIBLE_MS = 300;
+        function showBusyOverlay(message) {
+          var overlay = document.getElementById('busy-overlay');
+          var msg = document.getElementById('busy-message');
+          if (!overlay || !msg) return;
+          if (busyHideTimer) {
+            clearTimeout(busyHideTimer);
+            busyHideTimer = null;
+          }
+          var wasHidden = busyDepth === 0;
+          busyDepth += 1;
+          msg.textContent = message || '正在运行，请稍候...';
+          overlay.style.display = 'flex';
+          overlay.setAttribute('aria-hidden', 'false');
+          if (wasHidden) {
+            busyShownAt = Date.now();
+          }
+        }
+        function hideBusyOverlay() {
+          var overlay = document.getElementById('busy-overlay');
+          if (!overlay) return;
+          busyDepth = Math.max(0, busyDepth - 1);
+          if (busyDepth === 0) {
+            var elapsed = Date.now() - busyShownAt;
+            var wait = Math.max(0, BUSY_MIN_VISIBLE_MS - elapsed);
+            if (busyHideTimer) clearTimeout(busyHideTimer);
+            busyHideTimer = setTimeout(function() {
+              if (busyDepth !== 0) return;
+              overlay.style.display = 'none';
+              overlay.setAttribute('aria-hidden', 'true');
+              busyHideTimer = null;
+            }, wait);
+          }
+        }
+        window.showBusyOverlay = showBusyOverlay;
+        window.hideBusyOverlay = hideBusyOverlay;
+        window.addEventListener('DOMContentLoaded', function() {
+          var form = document.getElementById('analyze-form');
+          if (!form) return;
+          form.addEventListener('submit', async function(event) {
+            if (form.dataset.localDecryptPrepared !== '1' && window.LocalFileDecrypt) {
+              event.preventDefault();
+              try {
+                showBusyOverlay('正在检查加密 Excel，请稍候...');
+                await window.LocalFileDecrypt.prepareForm(form);
+                form.dataset.localDecryptPrepared = '1';
+                form.requestSubmit(event.submitter);
+              } catch (error) {
+                hideBusyOverlay();
+                alert(error.message || error);
+              }
+              return;
+            }
+            form.dataset.localDecryptPrepared = '';
+            showBusyOverlay('正在分析，请稍候...');
+          });
+        });
+      })();
+    </script>
+
+    {% if has_data %}
+    <script>
+      const APP_STATE = {
+        analysisMode: '{{ analysis_mode if analysis_mode else "" }}',
+        parsedCountLabel: '{{ parsed_count_label if parsed_count_label else "个文件" }}',
+        backend: '{{ plot_backend }}',
+        currentTab: 'main',
+        activeIds: [],
+        mode: { sdf: 'merged', vdf: 'merged' },
+        staleTabs: { main: false, curve: true, sdf: true, vdf: true, datatable: false },
+        customCols: JSON.parse('{{ custom_col_names|tojson|safe }}'),
+        refCurves: JSON.parse('{{ ref_curves|tojson|safe }}'),
+        refTables: JSON.parse('{{ ref_tables|tojson|safe }}'),
+        currentRefTableIdx: null,
+        currentRefTable: null,
+        draggingCol: null,
+        prodSummaryView: (localStorage.getItem('prod_summary_view') || 'compact'),
+        summaryListMode: (localStorage.getItem('summary_list_mode') || 'all'),
+        summaryPageSize: parseInt(localStorage.getItem('summary_page_size') || '50', 10),
+        summaryCurrentPage: 1,
+        dataListMode: (localStorage.getItem('data_list_mode') || 'all'),
+        dataPageSize: parseInt(localStorage.getItem('data_page_size') || '50', 10),
+        dataCurrentPage: 1,
+        pinFirstCol: (localStorage.getItem('pin_first_col') !== '0'),
+      };
+
+      function applyPinnedFirstCol() {
+        document.querySelectorAll('#summary-table, #data-table').forEach(function(tbl) {
+          tbl.classList.toggle('pin-first-col', !!APP_STATE.pinFirstCol);
+        });
+        document.querySelectorAll('.pin-first-col-btn').forEach(function(btn) {
+          btn.textContent = '固定首列：' + (APP_STATE.pinFirstCol ? '开' : '关');
+          btn.setAttribute("aria-pressed", APP_STATE.pinFirstCol ? "true" : "false");
+        });
+      }
+
+      function togglePinnedFirstCol() {
+        APP_STATE.pinFirstCol = !APP_STATE.pinFirstCol;
+        localStorage.setItem('pin_first_col', APP_STATE.pinFirstCol ? '1' : '0');
+        applyPinnedFirstCol();
+      }
+
+      function initTableScrollbars(scopeId) {
+        var scope = scopeId ? document.getElementById(scopeId) : document;
+        if (!scope) return;
+        // When called with a scopeId, the outer container (scope) owns the
+        // horizontal scroll.  The inner .table-scroll has overflow-x:visible
+        // so it no longer blocks sticky positioning on thead.
+        var hScroller = scopeId ? scope : null;
+        scope.querySelectorAll('.table-scroll').forEach(function(scroller) {
+          var hs = hScroller || scroller;  // outer container or inner scroller
+          if (scroller.dataset.syncScrollReady === '1') {
+            var tableExisted = scroller.querySelector('table');
+            if (tableExisted) {
+              var topWrapOld = scroller.previousElementSibling;
+              if (topWrapOld && topWrapOld.classList.contains('table-scroll-top-wrap')) {
+                var topInnerOld = topWrapOld.querySelector('.table-scroll-top-inner');
+                topInnerOld.style.width = tableExisted.scrollWidth + 'px';
+              }
+            }
+            return;
+          }
+          var table = scroller.querySelector('table');
+          if (!table) return;
+
+          var topWrap = document.createElement('div');
+          topWrap.className = 'table-scroll-top-wrap';
+          var top = document.createElement('div');
+          top.className = 'table-scroll-top';
+          var topInner = document.createElement('div');
+          topInner.className = 'table-scroll-top-inner';
+          top.appendChild(topInner);
+          topWrap.appendChild(top);
+          scroller.parentNode.insertBefore(topWrap, scroller);
+
+          var syncing = false;
+          function syncWidth() {
+            topInner.style.width = table.scrollWidth + 'px';
+          }
+          function syncFromTop() {
+            if (syncing) return;
+            syncing = true;
+            hs.scrollLeft = top.scrollLeft;
+            syncing = false;
+          }
+          function syncFromBottom() {
+            if (syncing) return;
+            syncing = true;
+            top.scrollLeft = hs.scrollLeft;
+            syncing = false;
+          }
+
+          top.addEventListener('scroll', syncFromTop);
+          hs.addEventListener('scroll', syncFromBottom);
+          window.addEventListener('resize', syncWidth);
+
+          syncWidth();
+          syncFromBottom();
+          scroller.dataset.syncScrollReady = '1';
+        });
+      }
+
+      function applyProdSummaryView() {
+        if (APP_STATE.analysisMode !== 'prod') return;
+        var table = document.getElementById('summary-table');
+        var toggle = document.getElementById('prod-summary-toggle');
+        if (!table) return;
+        table.classList.remove('prod-view-compact', 'prod-view-full');
+        var view = (APP_STATE.prodSummaryView === 'full') ? 'full' : 'compact';
+        table.classList.add(view === 'full' ? 'prod-view-full' : 'prod-view-compact');
+        if (toggle) {
+          Array.from(toggle.querySelectorAll('[data-view]')).forEach(function(btn) {
+            btn.classList.toggle('is-active', btn.dataset.view === view);
+          });
+        }
+      }
+
+      function setProdSummaryView(view) {
+        runWithBusy('正在切换视图，请稍候...', async function() {
+          APP_STATE.prodSummaryView = (view === 'full') ? 'full' : 'compact';
+          localStorage.setItem('prod_summary_view', APP_STATE.prodSummaryView);
+          applyProdSummaryView();
+        });
+      }
+
+      function updateSummaryListControls(totalFiltered) {
+        var modeSel = document.getElementById('summary-list-mode');
+        var pageSizeSel = document.getElementById('summary-page-size');
+        var pageSizeWrap = document.getElementById('summary-page-size-wrap');
+        var prevBtn = document.getElementById('summary-page-prev');
+        var nextBtn = document.getElementById('summary-page-next');
+        var indicator = document.getElementById('summary-page-indicator');
+        if (modeSel) modeSel.value = APP_STATE.summaryListMode;
+        if (pageSizeSel) pageSizeSel.value = String(APP_STATE.summaryPageSize);
+        var isPaged = APP_STATE.summaryListMode === 'paged';
+        if (pageSizeWrap) pageSizeWrap.style.display = isPaged ? '' : 'none';
+        if (!isPaged) {
+          if (prevBtn) prevBtn.style.display = 'none';
+          if (nextBtn) nextBtn.style.display = 'none';
+          if (indicator) {
+            indicator.style.display = 'none';
+            indicator.textContent = totalFiltered + ' 行';
+          }
+          return;
+        }
+        var totalPages = Math.max(1, Math.ceil(totalFiltered / Math.max(1, APP_STATE.summaryPageSize)));
+        APP_STATE.summaryCurrentPage = Math.min(Math.max(1, APP_STATE.summaryCurrentPage), totalPages);
+        if (prevBtn) {
+          prevBtn.style.display = '';
+          prevBtn.disabled = APP_STATE.summaryCurrentPage <= 1;
+        }
+        if (nextBtn) {
+          nextBtn.style.display = '';
+          nextBtn.disabled = APP_STATE.summaryCurrentPage >= totalPages;
+        }
+        if (indicator) {
+          indicator.style.display = '';
+          indicator.textContent = APP_STATE.summaryCurrentPage + ' / ' + totalPages;
+        }
+      }
+
+      function updateDataListControls(totalRows) {
+        var modeSel = document.getElementById('data-list-mode');
+        var pageSizeSel = document.getElementById('data-page-size');
+        var pageSizeWrap = document.getElementById('data-page-size-wrap');
+        var prevBtn = document.getElementById('data-page-prev');
+        var nextBtn = document.getElementById('data-page-next');
+        var indicator = document.getElementById('data-page-indicator');
+        if (modeSel) modeSel.value = APP_STATE.dataListMode;
+        if (pageSizeSel) pageSizeSel.value = String(APP_STATE.dataPageSize);
+        var isPaged = APP_STATE.dataListMode === 'paged';
+        if (pageSizeWrap) pageSizeWrap.style.display = isPaged ? '' : 'none';
+        if (!isPaged) {
+          if (prevBtn) prevBtn.style.display = 'none';
+          if (nextBtn) nextBtn.style.display = 'none';
+          if (indicator) {
+            indicator.style.display = 'none';
+            indicator.textContent = totalRows + ' 行';
+          }
+          return;
+        }
+        var totalPages = Math.max(1, Math.ceil(totalRows / Math.max(1, APP_STATE.dataPageSize)));
+        APP_STATE.dataCurrentPage = Math.min(Math.max(1, APP_STATE.dataCurrentPage), totalPages);
+        if (prevBtn) {
+          prevBtn.style.display = '';
+          prevBtn.disabled = APP_STATE.dataCurrentPage <= 1;
+        }
+        if (nextBtn) {
+          nextBtn.style.display = '';
+          nextBtn.disabled = APP_STATE.dataCurrentPage >= totalPages;
+        }
+        if (indicator) {
+          indicator.style.display = '';
+          indicator.textContent = APP_STATE.dataCurrentPage + ' / ' + totalPages;
+        }
+      }
+
+      function setDataListMode(mode) {
+        APP_STATE.dataListMode = (mode === 'paged') ? 'paged' : 'all';
+        APP_STATE.dataCurrentPage = 1;
+        localStorage.setItem('data_list_mode', APP_STATE.dataListMode);
+        applyDataTableDisplay();
+      }
+
+      function setDataPageSize(size) {
+        var n = parseInt(size, 10);
+        APP_STATE.dataPageSize = (n > 0 ? n : 50);
+        APP_STATE.dataCurrentPage = 1;
+        localStorage.setItem('data_page_size', String(APP_STATE.dataPageSize));
+        applyDataTableDisplay();
+      }
+
+      function changeDataPage(delta) {
+        if (APP_STATE.dataListMode !== 'paged') return;
+        APP_STATE.dataCurrentPage = Math.max(1, APP_STATE.dataCurrentPage + delta);
+        applyDataTableDisplay();
+      }
+
+      function applyDataTableDisplay() {
+        var table = document.getElementById('data-table');
+        var rows = table ? Array.from(table.querySelectorAll('tbody tr')) : [];
+        if (!rows.length) {
+          updateDataListControls(0);
+          initTableScrollbars('datatable-wrap');
+          return;
+        }
+        if (APP_STATE.dataListMode === 'paged') {
+          var size = Math.max(1, APP_STATE.dataPageSize);
+          var totalPages = Math.max(1, Math.ceil(rows.length / size));
+          APP_STATE.dataCurrentPage = Math.min(Math.max(1, APP_STATE.dataCurrentPage), totalPages);
+          var start = (APP_STATE.dataCurrentPage - 1) * size;
+          var end = start + size;
+          rows.forEach(function(tr, idx) {
+            tr.style.display = (idx >= start && idx < end) ? '' : 'none';
+          });
+        } else {
+          rows.forEach(function(tr) { tr.style.display = ''; });
+        }
+        updateDataListControls(rows.length);
+        initTableScrollbars('datatable-wrap');
+        applyPinnedFirstCol();
+      }
+
+      function setSummaryListMode(mode) {
+        APP_STATE.summaryListMode = (mode === 'paged') ? 'paged' : 'all';
+        APP_STATE.summaryCurrentPage = 1;
+        localStorage.setItem('summary_list_mode', APP_STATE.summaryListMode);
+        applySummaryFilters();
+      }
+
+      function setSummaryPageSize(size) {
+        var n = parseInt(size, 10);
+        APP_STATE.summaryPageSize = (n > 0 ? n : 50);
+        APP_STATE.summaryCurrentPage = 1;
+        localStorage.setItem('summary_page_size', String(APP_STATE.summaryPageSize));
+        applySummaryFilters();
+      }
+
+      function changeSummaryPage(delta) {
+        if (APP_STATE.summaryListMode !== 'paged') return;
+        APP_STATE.summaryCurrentPage = Math.max(1, APP_STATE.summaryCurrentPage + delta);
+        applySummaryFilters();
+      }
+
+      function hasAnyRows() {
+        return !!document.querySelector('#summary-table tbody tr');
+      }
+
+      function updateActionButtons() {
+        var anyRows = hasAnyRows();
+        var checked = getCheckedIds().length;
+        var drawBtn = document.getElementById('btn-draw-selected');
+        var delBtn = document.getElementById('btn-delete-selected');
+        var refreshBtn = document.getElementById('btn-refresh-current');
+        var addColBtn = document.getElementById('btn-add-custom-col');
+        if (drawBtn) drawBtn.disabled = !anyRows;
+        if (delBtn) delBtn.disabled = checked === 0;
+        if (refreshBtn) refreshBtn.disabled = !anyRows;
+        if (addColBtn) addColBtn.disabled = !anyRows;
+        syncExportLinks();
+      }
+
+      function pulseBusyOverlay(message, holdMs) {
+        if (typeof window.showBusyOverlay !== 'function' || typeof window.hideBusyOverlay !== 'function') return;
+        window.showBusyOverlay(message || '正在导出，请稍候...');
+        setTimeout(function() {
+          window.hideBusyOverlay();
+        }, Math.max(0, parseInt(holdMs || 700, 10)));
+      }
+
+      function bindExportBusyHandlers() {
+        document.querySelectorAll('[data-busy-export="1"]').forEach(function(el) {
+          if (el.dataset.busyBound === '1') return;
+          el.dataset.busyBound = '1';
+          var msg = el.dataset.busyMessage || '正在导出，请稍候...';
+          el.addEventListener('click', function() {
+            pulseBusyOverlay(msg, 700);
+          });
+        });
+      }
+
+      async function runWithBusy(message, task) {
+        if (typeof window.showBusyOverlay === 'function') window.showBusyOverlay(message);
+        try {
+          return await task();
+        } finally {
+          if (typeof window.hideBusyOverlay === 'function') window.hideBusyOverlay();
+        }
+      }
+
+      function buildExportHref(basePath) {
+        var ids = APP_STATE.activeIds || [];
+        if (!ids.length) return basePath;
+        return basePath + '?active_ids=' + encodeURIComponent(ids.join(','));
+      }
+
+      function syncExportLinks() {
+        var htmlLink = document.getElementById('export-html-link');
+        var csvLink = document.getElementById('export-csv-link');
+        var csvTabLink = document.getElementById('export-csv-link-tab');
+        var batchLink = document.getElementById('export-batch-link');
+        if (htmlLink) htmlLink.href = buildExportHref('{{ url_for("export_html") }}');
+        if (csvLink) csvLink.href = buildExportHref('{{ url_for("export_csv") }}');
+        if (csvTabLink) csvTabLink.href = buildExportHref('{{ url_for("export_csv") }}');
+        if (batchLink) batchLink.href = buildExportHref('{{ url_for("export_batch") }}');
+      }
+
+      function getCheckedIds() {
+        return Array.from(document.querySelectorAll('.row-check:checked')).map(e => e.value);
+      }
+
+      function getVisibleSummaryRows() {
+        return Array.from(document.querySelectorAll('#summary-table tbody tr')).filter(function(tr) {
+          return tr.style.display !== 'none';
+        });
+      }
+
+      function refreshSummaryCheckAllState() {
+        var all = document.getElementById('summary-check-all');
+        if (!all) return;
+        var rows = getVisibleSummaryRows();
+        if (!rows.length) {
+          all.checked = false;
+          all.indeterminate = false;
+          return;
+        }
+        var checks = rows.map(function(tr) {
+          var chk = tr.querySelector('.row-check');
+          return !!(chk && chk.checked);
+        });
+        var checkedCount = checks.filter(Boolean).length;
+        all.checked = checkedCount > 0 && checkedCount === checks.length;
+        all.indeterminate = checkedCount > 0 && checkedCount < checks.length;
+      }
+
+      function bindSummaryEvents() {
+        var all = document.getElementById('summary-check-all');
+        if (all) {
+          all.onchange = function() {
+            document.querySelectorAll('#summary-table tbody tr').forEach(function(tr) {
+              var chk = tr.querySelector('.row-check');
+              if (!chk) return;
+              if (tr.style.display === 'none') {
+                chk.checked = false;
+              } else {
+                chk.checked = all.checked;
+              }
+            });
+            APP_STATE.activeIds = getCheckedIds();
+            refreshSummaryCheckAllState();
+            updateActionButtons();
+          };
+        }
+        document.querySelectorAll('.row-check').forEach(chk => {
+          chk.onchange = function() {
+            APP_STATE.activeIds = getCheckedIds();
+            refreshSummaryCheckAllState();
+            updateActionButtons();
+          };
+        });
+        document.querySelectorAll('.custom-col-cell').forEach(cell => {
+          cell.onblur = function() { saveCustomCell(cell); };
+        });
+        document.querySelectorAll('.custom-col-del').forEach(function(btn) {
+          btn.onclick = function() { deleteCustomColumn(btn.dataset.col); };
+        });
+        bindCustomColDragEvents();
+        applyProdSummaryView();
+        initTableScrollbars('summary-table-wrap');
+        applyPinnedFirstCol();
+        refreshSummaryCheckAllState();
+        updateActionButtons();
+      }
+
+      function bindCustomColDragEvents() {
+        var headers = Array.from(document.querySelectorAll('#summary-table th.custom-col-header'));
+        headers.forEach(function(th) {
+          th.ondragstart = function(e) {
+            APP_STATE.draggingCol = th.dataset.col;
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', APP_STATE.draggingCol || '');
+            }
+            th.classList.add('dragging');
+          };
+          th.ondragover = function(e) {
+            e.preventDefault();
+            th.classList.add('drag-over');
+          };
+          th.ondragleave = function() {
+            th.classList.remove('drag-over');
+          };
+          th.ondrop = function(e) {
+            e.preventDefault();
+            th.classList.remove('drag-over');
+            if (!APP_STATE.draggingCol || APP_STATE.draggingCol === th.dataset.col) return;
+            var order = APP_STATE.customCols.slice();
+            var from = order.indexOf(APP_STATE.draggingCol);
+            var to = order.indexOf(th.dataset.col);
+            if (from < 0 || to < 0) return;
+            var moved = order.splice(from, 1)[0];
+            order.splice(to, 0, moved);
+            reorderCustomColumns(order);
+          };
+          th.ondragend = function() {
+            APP_STATE.draggingCol = null;
+            headers.forEach(function(h){
+              h.classList.remove('dragging');
+              h.classList.remove('drag-over');
+            });
+          };
+        });
+      }
+
+      async function reorderCustomColumns(order) {
+        await runWithBusy('正在更新列顺序，请稍候...', async function() {
+          var resp = await fetch('{{ url_for("api_custom_col") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reorder', order: order }),
+          });
+          var data = await resp.json();
+          if (!resp.ok) {
+            alert('列排序失败');
+            return;
+          }
+          APP_STATE.customCols = data.custom_col_names || [];
+          document.getElementById('summary-table-wrap').innerHTML = data.summary_table_html || '';
+          bindSummaryEvents();
+          buildCustomFilters();
+          applySummaryFilters();
+        });
+      }
+
+      function buildCustomFilters() {
+        var wrap = document.getElementById('custom-filter-wrap');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        APP_STATE.customCols.forEach(function(col, i) {
+          var sel = document.createElement('select');
+          sel.dataset.index = i;
+          sel.className = 'custom-filter';
+          var options = ['<option value="">' + col + '（全部）</option>'];
+          var vals = new Set();
+          document.querySelectorAll('#summary-table tbody tr').forEach(function(tr) {
+            vals.add((tr.dataset['custom' + i] || '').trim());
+          });
+          Array.from(vals).filter(Boolean).sort().forEach(function(v) {
+            options.push('<option value="' + v.replace(/"/g, '&quot;') + '">' + v + '</option>');
+          });
+          sel.innerHTML = options.join('');
+          sel.onchange = applySummaryFilters;
+          wrap.appendChild(sel);
+        });
+      }
+
+      function applySummaryFilters() {
+        var q = (document.getElementById('file-filter-input') || { value: '' }).value.toLowerCase().trim();
+        var selects = Array.from(document.querySelectorAll('.custom-filter'));
+        var rows = Array.from(document.querySelectorAll('#summary-table tbody tr'));
+        var filtered = [];
+        rows.forEach(function(tr) {
+          var ok = !q || (tr.dataset.file || '').toLowerCase().indexOf(q) !== -1;
+          selects.forEach(function(sel) {
+            var idx = sel.dataset.index;
+            var val = sel.value;
+            if (ok && val) {
+              ok = (tr.dataset['custom' + idx] || '') === val;
+            }
+          });
+          if (!ok) {
+            tr.style.display = 'none';
+            var chk = tr.querySelector('.row-check');
+            if (chk) chk.checked = false;
+            return;
+          }
+          filtered.push(tr);
+        });
+
+        if (APP_STATE.summaryListMode === 'paged') {
+          var pageSize = Math.max(1, APP_STATE.summaryPageSize);
+          var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+          APP_STATE.summaryCurrentPage = Math.min(Math.max(1, APP_STATE.summaryCurrentPage), totalPages);
+          var start = (APP_STATE.summaryCurrentPage - 1) * pageSize;
+          var end = start + pageSize;
+          filtered.forEach(function(tr, idx) {
+            tr.style.display = (idx >= start && idx < end) ? '' : 'none';
+            if (idx < start || idx >= end) {
+              var chk = tr.querySelector('.row-check');
+              if (chk) chk.checked = false;
+            }
+          });
+        } else {
+          filtered.forEach(function(tr) { tr.style.display = ''; });
+        }
+
+        updateSummaryListControls(filtered.length);
+        APP_STATE.activeIds = getCheckedIds();
+        refreshSummaryCheckAllState();
+        updateActionButtons();
+      }
+
+      function applyBackendLayout() {
+        var mainBottom = document.querySelector('.main-bottom');
+        if (!mainBottom) return;
+        mainBottom.classList.toggle('main-bottom-stacked', APP_STATE.backend === 'plotly');
+      }
+
+      function replaceHtmlAndRunScripts(containerId, html) {
+        var container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = html || '';
+        Array.from(container.querySelectorAll('script')).forEach(function(oldScript) {
+          var newScript = document.createElement('script');
+          Array.from(oldScript.attributes).forEach(function(attr) {
+            newScript.setAttribute(attr.name, attr.value);
+          });
+          newScript.text = oldScript.text || oldScript.textContent || '';
+          oldScript.parentNode.replaceChild(newScript, oldScript);
+        });
+      }
+
+      async function fetchChartsForTab(tabId) {
+        var resp = await fetch('{{ url_for("api_charts") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tab: tabId,
+            backend: APP_STATE.backend,
+            active_ids: APP_STATE.activeIds,
+          }),
+        });
+        var data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.error || 'refresh_failed');
+        }
+        if (tabId === 'main') {
+          replaceHtmlAndRunScripts('main-curve-wrap', data.main_curve_html || '');
+          replaceHtmlAndRunScripts('main-sdf-wrap', data.main_sdf_html || '');
+          replaceHtmlAndRunScripts('main-vdf-wrap', data.main_vdf_html || '');
+        } else if (tabId === 'curve') {
+          replaceHtmlAndRunScripts('curve-content-wrap', data.curve_tab_html || '');
+        } else if (tabId === 'sdf') {
+          replaceHtmlAndRunScripts('sdf-merged-panel', data.sdf_merged_html || '');
+          var sep = document.getElementById('sdf-separate-panel');
+          var items = data.sdf_separate_items || [];
+          sep.innerHTML = items.length
+            ? items.map(function(it){ return '<div class="sep-chart-block">' + it.html + '</div>'; }).join('')
+            : '<p class="no-data">无原始数据，无法分别显示。</p>';
+          Array.from(sep.querySelectorAll('script')).forEach(function(oldScript) {
+            var newScript = document.createElement('script');
+            Array.from(oldScript.attributes).forEach(function(attr) { newScript.setAttribute(attr.name, attr.value); });
+            newScript.text = oldScript.text || oldScript.textContent || '';
+            oldScript.parentNode.replaceChild(newScript, oldScript);
+          });
+          setMode('sdf', APP_STATE.mode.sdf);
+        } else if (tabId === 'vdf') {
+          replaceHtmlAndRunScripts('vdf-merged-panel', data.vdf_merged_html || '');
+          var sep2 = document.getElementById('vdf-separate-panel');
+          var items2 = data.vdf_separate_items || [];
+          sep2.innerHTML = items2.length
+            ? items2.map(function(it){ return '<div class="sep-chart-block">' + it.html + '</div>'; }).join('')
+            : '<p class="no-data">无原始数据，无法分别显示。</p>';
+          Array.from(sep2.querySelectorAll('script')).forEach(function(oldScript) {
+            var newScript = document.createElement('script');
+            Array.from(oldScript.attributes).forEach(function(attr) { newScript.setAttribute(attr.name, attr.value); });
+            newScript.text = oldScript.text || oldScript.textContent || '';
+            oldScript.parentNode.replaceChild(newScript, oldScript);
+          });
+          setMode('vdf', APP_STATE.mode.vdf);
+        } else if (tabId === 'datatable') {
+          replaceHtmlAndRunScripts('datatable-wrap', data.table_html || '');
+          applyDataTableDisplay();
+        }
+        APP_STATE.staleTabs[tabId] = false;
+        setTimeout(function() {
+          document.querySelectorAll('#tab-' + tabId + ' .plotly-graph-div').forEach(function(div) {
+            if (typeof Plotly !== 'undefined') Plotly.Plots.resize(div);
+          });
+        }, 80);
+      }
+
+      async function refreshCurrentTab() {
+        await runWithBusy('正在刷新当前图表，请稍候...', async function() {
+          applyBackendLayout();
+          await fetchChartsForTab(APP_STATE.currentTab);
+        });
+      }
+
+      async function refreshAllTabs() {
+        await runWithBusy('正在刷新图表，请稍候...', async function() {
+          applyBackendLayout();
+          var tabs = ['main', 'curve', 'sdf', 'vdf', 'datatable'];
+          for (var i = 0; i < tabs.length; i++) {
+            await fetchChartsForTab(tabs[i]);
+          }
+        });
+      }
+
+      function showTab(tabId) {
+        document.querySelectorAll('.tab-panel').forEach(el => el.style.display = 'none');
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-' + tabId).style.display = 'block';
+        document.querySelector('.tab-btn[data-tab="' + tabId + '"]').classList.add('active');
+        APP_STATE.currentTab = tabId;
+        if (APP_STATE.staleTabs[tabId]) {
+          runWithBusy('正在切换并加载图表，请稍候...', async function() {
+            await fetchChartsForTab(tabId);
+          }).catch(function(){ alert('刷新图表失败'); });
+          return;
+        }
+        setTimeout(() => {
+          document.querySelectorAll('#tab-' + tabId + ' .plotly-graph-div').forEach(div => {
+            if (typeof Plotly !== 'undefined') Plotly.Plots.resize(div);
+          });
+        }, 60);
+      }
+
+      function setMode(chartType, mode) {
+        APP_STATE.mode[chartType] = mode;
+        var merged = document.getElementById(chartType + '-merged-panel');
+        var separate = document.getElementById(chartType + '-separate-panel');
+        if (!merged || !separate) return;
+        if (mode === 'merged') {
+          merged.style.display = 'block';
+          separate.style.display = 'none';
+        } else {
+          merged.style.display = 'none';
+          separate.style.display = 'block';
+          setTimeout(() => {
+            separate.querySelectorAll('.plotly-graph-div').forEach(div => {
+              if (typeof Plotly !== 'undefined') Plotly.Plots.resize(div);
+            });
+          }, 60);
+        }
+        document.querySelectorAll('.mode-btn[data-type="' + chartType + '"]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.mode === mode);
+        });
+      }
+
+      async function drawSelectedFiles() {
+        await runWithBusy('正在绘制选中文件，请稍候...', async function() {
+          APP_STATE.activeIds = getCheckedIds();
+          if (!APP_STATE.activeIds.length) {
+            alert('请先勾选至少一个文件');
+            return;
+          }
+          await refreshAllTabs();
+        });
+      }
+
+      async function deleteSelectedFiles() {
+        await runWithBusy('正在删除并刷新数据，请稍候...', async function() {
+          var ids = getCheckedIds();
+          if (!ids.length) { alert('请先选择文件'); return; }
+          var previousActive = APP_STATE.activeIds.length ? APP_STATE.activeIds.slice() : ids.slice();
+          var resp = await fetch('{{ url_for("api_delete_files") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: ids }),
+          });
+          var data = await resp.json();
+          if (!resp.ok) { alert('删除失败'); return; }
+          var validSet = new Set(data.dataset_ids || []);
+          APP_STATE.activeIds = previousActive.filter(function(id) { return validSet.has(id); });
+          document.getElementById('summary-table-wrap').innerHTML = data.summary_table_html || '';
+          var titleEl = document.getElementById('parsed-count-title');
+          if (titleEl) {
+            titleEl.innerHTML = '已解析 <strong>' + (data.parsed_count || 0) + '</strong> ' + APP_STATE.parsedCountLabel;
+          }
+          APP_STATE.customCols = data.custom_col_names || [];
+          bindSummaryEvents();
+          document.querySelectorAll('.row-check').forEach(function(chk) {
+            chk.checked = APP_STATE.activeIds.indexOf(chk.value) >= 0;
+          });
+          buildCustomFilters();
+          applySummaryFilters();
+          await refreshAllTabs();
+        });
+      }
+
+      async function addCustomColumn() {
+        var name = window.prompt('输入自定义列名：');
+        if (!name) return;
+        await runWithBusy('正在添加自定义列，请稍候...', async function() {
+          var resp = await fetch('{{ url_for("api_custom_col") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'add', col_name: name }),
+          });
+          var data = await resp.json();
+          if (!resp.ok) { alert('添加失败'); return; }
+          APP_STATE.customCols = data.custom_col_names || [];
+          document.getElementById('summary-table-wrap').innerHTML = data.summary_table_html || '';
+          bindSummaryEvents();
+          buildCustomFilters();
+          applySummaryFilters();
+        });
+      }
+
+      async function deleteCustomColumn(colName) {
+        if (!colName) return;
+        if (!window.confirm('确定删除自定义列：' + colName + ' ?')) return;
+        await runWithBusy('正在删除自定义列，请稍候...', async function() {
+          var resp = await fetch('{{ url_for("api_custom_col") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete', col_name: colName }),
+          });
+          var data = await resp.json();
+          if (!resp.ok) { alert('删除列失败'); return; }
+          APP_STATE.customCols = data.custom_col_names || [];
+          document.getElementById('summary-table-wrap').innerHTML = data.summary_table_html || '';
+          bindSummaryEvents();
+          buildCustomFilters();
+          applySummaryFilters();
+        });
+      }
+
+      async function saveCustomCell(cell) {
+        var resp = await fetch('{{ url_for("api_custom_col") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'set',
+            col_name: cell.dataset.col,
+            id: cell.dataset.id,
+            value: cell.textContent.trim(),
+          }),
+        });
+        if (!resp.ok) return;
+        var tr = cell.closest('tr');
+        var idx = APP_STATE.customCols.indexOf(cell.dataset.col);
+        if (tr && idx >= 0) {
+          tr.dataset['custom' + idx] = cell.textContent.trim();
+        }
+        buildCustomFilters();
+      }
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function normalizeHexColor(v) {
+        var txt = String(v || '').trim();
+        if (!txt) return '#e63946';
+        if (/^#[0-9a-fA-F]{6}$/.test(txt)) return txt;
+        if (/^#[0-9a-fA-F]{3}$/.test(txt)) {
+          return '#' + txt[1] + txt[1] + txt[2] + txt[2] + txt[3] + txt[3];
+        }
+        return '#e63946';
+      }
+
+      function normalizeDash(v) {
+        var txt = String(v || '').trim().toLowerCase();
+        return (txt === 'solid' || txt === 'dot' || txt === 'dash') ? txt : 'dash';
+      }
+
+      function isNumericLike(txt) {
+        var s = String(txt == null ? '' : txt).trim();
+        if (!s) return true;
+        return /^[-+]?\d+(\.\d+)?$/.test(s);
+      }
+
+      function isRsCsOnlyMatrix(lines, maxCols) {
+        if (!lines.length) return false;
+        var colsLen = 0;
+        for (var i = 0; i < lines.length; i++) {
+          var cols = lines[i].split('\t');
+          colsLen = Math.max(colsLen, cols.length);
+          for (var j = 0; j < cols.length; j++) {
+            if (!isNumericLike(cols[j])) return false;
+          }
+        }
+        return colsLen <= maxCols;
+      }
+
+      function setDashPreviewStyle(previewEl, dash) {
+        if (!previewEl) return;
+        var d = normalizeDash(dash);
+        previewEl.classList.remove('dash-solid', 'dash-dash', 'dash-dot');
+        previewEl.classList.add('dash-' + d);
+      }
+
+      function defaultRefTable() {
+        return {
+          table_name: '',
+          rs_count: 5,
+          cs_count: 5,
+          rows: [],
+        };
+      }
+
+      function cloneRefTable(t) {
+        return JSON.parse(JSON.stringify(t || defaultRefTable()));
+      }
+
+      function ensureCurrentRefTable() {
+        if (!APP_STATE.currentRefTable) {
+          APP_STATE.currentRefTable = defaultRefTable();
+        }
+        APP_STATE.currentRefTable.rs_count = Math.max(1, parseInt(APP_STATE.currentRefTable.rs_count || 5, 10));
+        APP_STATE.currentRefTable.cs_count = Math.max(1, parseInt(APP_STATE.currentRefTable.cs_count || 5, 10));
+        var synced = Math.max(APP_STATE.currentRefTable.rs_count, APP_STATE.currentRefTable.cs_count);
+        APP_STATE.currentRefTable.rs_count = synced;
+        APP_STATE.currentRefTable.cs_count = synced;
+        if (!Array.isArray(APP_STATE.currentRefTable.rows)) APP_STATE.currentRefTable.rows = [];
+      }
+
+      function mirrorSpeedRowRsToCsInDom(tr) {
+        if (!tr) return;
+        var typeCtl = tr.querySelector('[data-col="type"]');
+        var rowType = typeCtl ? String(typeCtl.value || 'standard') : 'standard';
+        if (rowType !== 'speed') return;
+        for (var i = 0; i < APP_STATE.currentRefTable.rs_count; i++) {
+          var rsCtl = tr.querySelector('[data-group="rs"][data-idx="' + i + '"]');
+          var csCtl = tr.querySelector('[data-group="cs"][data-idx="' + i + '"]');
+          if (rsCtl && csCtl) csCtl.value = String(rsCtl.value || '');
+        }
+      }
+
+      function refHeadHtml(rsCount, csCount) {
+        var rs = '';
+        for (var i = 1; i <= rsCount; i++) rs += '<th>RS_' + i + '</th>';
+        var cs = '';
+        for (var j = 1; j <= csCount; j++) cs += '<th>CS_' + j + '</th>';
+        return '<tr><th>类型</th><th>名称</th><th>电流</th><th>备注</th><th>颜色</th><th>线性</th>' + rs + cs + '<th>操作</th></tr>';
+      }
+
+      function buildRefTableRowHtml(row, rowIdx, rsCount, csCount) {
+        var typ = (row.type === 'speed' || row.type === 'standard') ? row.type : 'standard';
+        var rsCells = '';
+        var csCells = '';
+        var rs = Array.isArray(row.rs) ? row.rs : [];
+        var cs = Array.isArray(row.cs) ? row.cs : [];
+        for (var i = 0; i < rsCount; i++) {
+          var v1 = rs[i] == null ? '' : String(rs[i]);
+          rsCells += '<td data-col-index="' + (6 + i) + '" class="ref-grid-td"><input class="ref-input ref-paste-cell" data-row="' + rowIdx + '" data-group="rs" data-idx="' + i + '" type="number" step="0.001" value="' + escapeHtml(v1) + '"></td>';
+        }
+        for (var j = 0; j < csCount; j++) {
+          var v2 = cs[j] == null ? '' : String(cs[j]);
+          csCells += '<td data-col-index="' + (6 + rsCount + j) + '" class="ref-grid-td"><input class="ref-input ref-paste-cell" data-row="' + rowIdx + '" data-group="cs" data-idx="' + j + '" type="number" step="0.001" value="' + escapeHtml(v2) + '"></td>';
+        }
+        var color = normalizeHexColor(row.color || '#e63946');
+        var dash = normalizeDash(row.dash || 'dash');
+        return '<td data-col-index="0" class="ref-grid-td"><select class="ref-select ref-paste-cell" data-row="' + rowIdx + '" data-col="type">'
+          + '<option value="speed"' + (typ === 'speed' ? ' selected' : '') + '>速度</option>'
+          + '<option value="standard"' + (typ === 'standard' ? ' selected' : '') + '>力值标准</option>'
+          + '</select></td>'
+          + '<td data-col-index="1" class="ref-grid-td"><input class="ref-input ref-name-input ref-paste-cell" data-row="' + rowIdx + '" data-col="name" type="text" value="' + escapeHtml(row.name || '') + '"></td>'
+          + '<td data-col-index="2" class="ref-grid-td"><input class="ref-input ref-paste-cell" data-row="' + rowIdx + '" data-col="current" type="text" value="' + escapeHtml(row.current || '') + '"></td>'
+          + '<td data-col-index="3" class="ref-grid-td"><input class="ref-input ref-paste-cell" data-row="' + rowIdx + '" data-col="note" type="text" value="' + escapeHtml(row.note || '') + '"></td>'
+          + '<td data-col-index="4" class="ref-grid-td"><div class="color-combo">'
+            + '<button type="button" class="ref-color-trigger" data-row="' + rowIdx + '" data-col="color_trigger" title="选择颜色"></button>'
+            + '<input class="ref-color-value ref-paste-cell" data-row="' + rowIdx + '" data-col="color" type="hidden" value="' + color + '">'
+            + '<span class="ref-color-text">' + color.toUpperCase() + '</span>'
+          + '</div></td>'
+          + '<td data-col-index="5" class="ref-grid-td"><div class="dash-combo">'
+            + '<select class="ref-select ref-dash-select ref-paste-cell" data-row="' + rowIdx + '" data-col="dash">'
+              + '<option value="dash"' + (dash === 'dash' ? ' selected' : '') + '>虚线 - - -</option>'
+              + '<option value="solid"' + (dash === 'solid' ? ' selected' : '') + '>实线 ━━━</option>'
+              + '<option value="dot"' + (dash === 'dot' ? ' selected' : '') + '>点线 ···</option>'
+            + '</select>'
+            + '<span class="dash-preview dash-' + dash + '" data-col="dash_preview"></span>'
+          + '</div></td>'
+          + rsCells + csCells
+          + '<td><button type="button" class="btn-secondary" onclick="removeRefRow(' + rowIdx + ')">删除</button></td>';
+      }
+
+      function applyRefRowStates() {
+        document.querySelectorAll('#ref-curve-body tr').forEach(function(tr) {
+          var typeCtl = tr.querySelector('[data-col="type"]');
+          var rowType = typeCtl ? String(typeCtl.value || 'standard') : 'standard';
+          if (typeCtl) typeCtl.disabled = true;
+          var isSpeed = rowType === 'speed';
+          var nameCtl = tr.querySelector('[data-col="name"]');
+          var currentCtl = tr.querySelector('[data-col="current"]');
+          var noteCtl = tr.querySelector('[data-col="note"]');
+          var colorCtl = tr.querySelector('[data-col="color"]');
+          var colorTriggerCtl = tr.querySelector('[data-col="color_trigger"]');
+          var dashCtl = tr.querySelector('[data-col="dash"]');
+          if (nameCtl && isSpeed) nameCtl.value = '速度';
+          [nameCtl, currentCtl, noteCtl, colorCtl, colorTriggerCtl, dashCtl].forEach(function(ctl) {
+            if (!ctl) return;
+            ctl.disabled = isSpeed;
+            ctl.classList.toggle('is-locked', isSpeed);
+          });
+          setDashPreviewStyle(tr.querySelector('[data-col="dash_preview"]'), dashCtl ? dashCtl.value : 'dash');
+        });
+      }
+
+      function renderRefEditor() {
+        ensureCurrentRefTable();
+        APP_STATE.refPickrs = {};
+        var head = document.getElementById('ref-curve-head');
+        var body = document.getElementById('ref-curve-body');
+        var nameInput = document.getElementById('ref-table-name');
+        if (!head || !body || !nameInput) return;
+        var rsCount = APP_STATE.currentRefTable.rs_count;
+        var csCount = APP_STATE.currentRefTable.cs_count;
+        head.innerHTML = refHeadHtml(rsCount, csCount);
+        nameInput.value = APP_STATE.currentRefTable.table_name || '';
+        body.innerHTML = APP_STATE.currentRefTable.rows.map(function(r, idx) {
+          return '<tr data-row="' + idx + '">' + buildRefTableRowHtml(r, idx, rsCount, csCount) + '</tr>';
+        }).join('');
+        bindRefGridEvents();
+        applyRefRowStates();
+      }
+
+      function syncCurrentRefTableFromDom() {
+        ensureCurrentRefTable();
+        var nameInput = document.getElementById('ref-table-name');
+        APP_STATE.currentRefTable.table_name = nameInput ? String(nameInput.value || '').trim() : '';
+        var rows = [];
+        document.querySelectorAll('#ref-curve-body tr').forEach(function(tr) {
+          function getBy(col) {
+            var ctl = tr.querySelector('[data-col="' + col + '"]');
+            return ctl ? String(ctl.value || '').trim() : '';
+          }
+          var row = {
+            type: getBy('type') || 'standard',
+            name: getBy('name'),
+            current: getBy('current'),
+            note: getBy('note'),
+            color: normalizeHexColor(getBy('color') || '#e63946'),
+            dash: normalizeDash(getBy('dash') || 'dash'),
+            rs: [],
+            cs: [],
+          };
+          for (var i = 0; i < APP_STATE.currentRefTable.rs_count; i++) {
+            var rsCtl = tr.querySelector('[data-group="rs"][data-idx="' + i + '"]');
+            row.rs.push(rsCtl ? String(rsCtl.value || '').trim() : '');
+          }
+          for (var j = 0; j < APP_STATE.currentRefTable.cs_count; j++) {
+            var csCtl = tr.querySelector('[data-group="cs"][data-idx="' + j + '"]');
+            row.cs.push(csCtl ? String(csCtl.value || '').trim() : '');
+          }
+          if (row.type === 'speed') {
+            row.cs = row.rs.slice();
+          }
+          rows.push(row);
+        });
+        APP_STATE.currentRefTable.rows = rows;
+      }
+
+      function removeRefRow(idx) {
+        syncCurrentRefTableFromDom();
+        if (idx < 0 || idx >= APP_STATE.currentRefTable.rows.length) return;
+        APP_STATE.currentRefTable.rows.splice(idx, 1);
+        renderRefEditor();
+      }
+
+      function addRefRow(type) {
+        syncCurrentRefTableFromDom();
+        ensureCurrentRefTable();
+        var typ = (type === 'speed' || type === 'standard') ? type : 'standard';
+        if (typ === 'speed' && APP_STATE.currentRefTable.rows.some(function(r) { return r.type === 'speed'; })) {
+          alert('每个表格只能有一行速度。');
+          return;
+        }
+        APP_STATE.currentRefTable.rows.push({
+          type: typ,
+          name: typ === 'speed' ? '速度' : '',
+          current: '',
+          note: '',
+          color: '#e63946',
+          dash: 'dash',
+          rs: Array(APP_STATE.currentRefTable.rs_count).fill(''),
+          cs: Array(APP_STATE.currentRefTable.cs_count).fill(''),
+        });
+        renderRefEditor();
+      }
+
+      function changeSpeedCols(delta) {
+        syncCurrentRefTableFromDom();
+        ensureCurrentRefTable();
+        var next = Math.max(1, Math.min(20, APP_STATE.currentRefTable.rs_count + delta));
+        APP_STATE.currentRefTable.rs_count = next;
+        APP_STATE.currentRefTable.cs_count = next;
+        APP_STATE.currentRefTable.rows.forEach(function(r) {
+          if (!Array.isArray(r.rs)) r.rs = [];
+          if (!Array.isArray(r.cs)) r.cs = [];
+          r.rs = (r.rs.concat(Array(APP_STATE.currentRefTable.rs_count).fill(''))).slice(0, APP_STATE.currentRefTable.rs_count);
+          r.cs = (r.cs.concat(Array(APP_STATE.currentRefTable.cs_count).fill(''))).slice(0, APP_STATE.currentRefTable.cs_count);
+          if (r.type === 'speed') {
+            r.cs = r.rs.slice();
+          }
+        });
+        renderRefEditor();
+      }
+
+      function setRefCellValueByGridIndex(tr, colIndex, rawVal) {
+        var ctl = tr.querySelector('td.ref-grid-td[data-col-index="' + colIndex + '"] input, td.ref-grid-td[data-col-index="' + colIndex + '"] select');
+        if (!ctl) return;
+        var val = String(rawVal == null ? '' : rawVal).trim();
+        if (ctl.dataset.col === 'color') {
+          ctl.value = normalizeHexColor(val);
+          var txt = tr.querySelector('.ref-color-text');
+          if (txt) txt.textContent = ctl.value.toUpperCase();
+        }
+        else if (ctl.tagName === 'SELECT' && ctl.dataset.col === 'dash') ctl.value = normalizeDash(val);
+        else if (ctl.tagName === 'SELECT' && ctl.dataset.col === 'type') ctl.value = (val === 'speed' ? 'speed' : 'standard');
+        else ctl.value = val;
+      }
+
+      function bindRefPickr() {
+        var usePickr = typeof Pickr !== 'undefined';
+        document.querySelectorAll('#ref-curve-body .ref-color-trigger').forEach(function(btn) {
+          var rowIdx = btn.dataset.row || '';
+          var tr = btn.closest('tr');
+          if (!tr) return;
+          var colorInput = tr.querySelector('[data-col="color"]');
+          var colorText = tr.querySelector('.ref-color-text');
+          var initial = colorInput ? normalizeHexColor(colorInput.value || '#e63946') : '#e63946';
+          btn.style.background = initial;
+
+          if (!usePickr) {
+            btn.onclick = function() {
+              var picker = document.createElement('input');
+              picker.type = 'color';
+              picker.value = initial;
+              picker.style.position = 'fixed';
+              picker.style.left = '-9999px';
+              document.body.appendChild(picker);
+              picker.oninput = function() {
+                var norm = normalizeHexColor(picker.value || '#e63946');
+                if (colorInput) colorInput.value = norm;
+                if (colorText) colorText.textContent = norm.toUpperCase();
+                btn.style.background = norm;
+                syncCurrentRefTableFromDom();
+              };
+              picker.onchange = function() {
+                if (picker.parentNode) picker.parentNode.removeChild(picker);
+              };
+              picker.click();
+            };
+            return;
+          }
+
+          if (APP_STATE.refPickrs && APP_STATE.refPickrs[rowIdx]) return;
+          var pickr = Pickr.create({
+            el: btn,
+            theme: 'nano',
+            default: initial,
+            useAsButton: true,
+            swatches: [
+              '#e63946', '#ff7a45', '#ffba08', '#43aa8b', '#0f7c6e', '#2a9d8f',
+              '#118ab2', '#4361ee', '#6c5ce7', '#8d99ae', '#495057', '#222222'
+            ],
+            components: {
+              preview: true,
+              opacity: true,
+              hue: true,
+              interaction: {
+                hex: true,
+                rgba: true,
+                input: true,
+                clear: false,
+                save: true,
+              },
+            },
+          });
+          pickr.on('save', function(color, instance) {
+            var hex = color ? color.toHEXA().toString() : '#e63946';
+            var norm = normalizeHexColor(hex);
+            if (colorInput) colorInput.value = norm;
+            if (colorText) colorText.textContent = norm.toUpperCase();
+            btn.style.background = norm;
+            instance.hide();
+            syncCurrentRefTableFromDom();
+          });
+          pickr.on('change', function(color) {
+            var hex = color ? color.toHEXA().toString() : '#e63946';
+            btn.style.background = normalizeHexColor(hex);
+          });
+          if (!APP_STATE.refPickrs) APP_STATE.refPickrs = {};
+          APP_STATE.refPickrs[rowIdx] = pickr;
+        });
+      }
+
+      function bindRefGridEvents() {
+        bindRefPickr();
+
+        document.querySelectorAll('#ref-curve-body [data-col="dash"]').forEach(function(sel) {
+          sel.onchange = function() {
+            var tr = sel.closest('tr');
+            setDashPreviewStyle(tr ? tr.querySelector('[data-col="dash_preview"]') : null, sel.value);
+            syncCurrentRefTableFromDom();
+          };
+        });
+
+        document.querySelectorAll('#ref-curve-body [data-group="rs"]').forEach(function(inp) {
+          inp.oninput = function() {
+            var tr = inp.closest('tr');
+            mirrorSpeedRowRsToCsInDom(tr);
+            syncCurrentRefTableFromDom();
+          };
+        });
+
+        document.querySelectorAll('#ref-curve-body .ref-paste-cell').forEach(function(cell) {
+          cell.onpaste = function(e) {
+            var raw = (e.clipboardData || window.clipboardData).getData('text/plain');
+            if (!raw || raw.indexOf('\t') < 0) return;
+            e.preventDefault();
+            var tr0 = cell.closest('tr');
+            var td0 = cell.closest('td.ref-grid-td');
+            if (!tr0 || !td0) return;
+            var startRow = Array.from(tr0.parentElement.children).indexOf(tr0);
+            var startCol = parseInt(td0.dataset.colIndex || '0', 10);
+            var lines = raw.replace(/\r/g, '').split('\n').filter(function(line) { return line.length > 0; });
+            var focusedTypeCtl = tr0.querySelector('[data-col="type"]');
+            var focusedType = focusedTypeCtl ? String(focusedTypeCtl.value || 'standard') : 'standard';
+            if (focusedType === 'standard' && startCol < 6 && isRsCsOnlyMatrix(lines, APP_STATE.currentRefTable.rs_count + APP_STATE.currentRefTable.cs_count)) {
+              startCol = 6;
+            }
+            var tbody = document.getElementById('ref-curve-body');
+            lines.forEach(function(line, rIdx) {
+              var cols = line.split('\t');
+              var targetRowIdx = startRow + rIdx;
+              while (tbody.children.length <= targetRowIdx) addRefRow('standard');
+              var tr = tbody.children[targetRowIdx];
+              cols.forEach(function(val, cIdx) {
+                setRefCellValueByGridIndex(tr, startCol + cIdx, val);
+              });
+              mirrorSpeedRowRsToCsInDom(tr);
+            });
+            syncCurrentRefTableFromDom();
+            applyRefRowStates();
+          };
+        });
+      }
+
+      async function copyRefGrid() {
+        syncCurrentRefTableFromDom();
+        var rows = APP_STATE.currentRefTable.rows || [];
+        if (!rows.length) { alert('无可复制数据'); return; }
+        var lines = rows.map(function(r) {
+          var base = [r.type || '', r.name || '', r.current || '', r.note || '', r.color || '', r.dash || ''];
+          return base.concat(r.rs || []).concat(r.cs || []).join('\t');
+        });
+        try {
+          await navigator.clipboard.writeText(lines.join('\n'));
+          alert('标准曲线表格数据已复制');
+        } catch (e) {
+          alert('复制失败，请手动复制');
+        }
+      }
+
+      function renderRefList() {
+        var ul = document.getElementById('ref-curve-list');
+        if (!ul) return;
+        ul.innerHTML = '';
+        APP_STATE.refTables.forEach(function(tb, i) {
+          var li = document.createElement('li');
+          li.innerHTML = '<span>' + escapeHtml(tb.table_name || ('标准表格' + (i + 1))) + '</span>'
+            + '<button type="button" class="btn-secondary" onclick="openRefTable(' + i + ')">编辑</button>';
+          ul.appendChild(li);
+        });
+      }
+
+      function newRefTableDraft() {
+        APP_STATE.currentRefTableIdx = null;
+        APP_STATE.currentRefTable = defaultRefTable();
+        renderRefEditor();
+      }
+
+      function openRefTable(idx) {
+        var tb = APP_STATE.refTables[idx];
+        if (!tb) return;
+        APP_STATE.currentRefTableIdx = idx;
+        APP_STATE.currentRefTable = cloneRefTable(tb);
+        renderRefEditor();
+      }
+
+      async function saveRefTable() {
+        await runWithBusy('正在保存标准表，请稍候...', async function() {
+          syncCurrentRefTableFromDom();
+          ensureCurrentRefTable();
+          var speedCount = APP_STATE.currentRefTable.rows.filter(function(r) { return r.type === 'speed'; }).length;
+          if (speedCount !== 1) {
+            alert('每个表格必须且只能有一行速度。');
+            return;
+          }
+          var payload = {
+            action: 'upsert_table',
+            idx: APP_STATE.currentRefTableIdx,
+            table: APP_STATE.currentRefTable,
+            active_ids: APP_STATE.activeIds,
+          };
+
+          var resp = await fetch('{{ url_for("api_ref_curve") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          var data = await resp.json();
+          if (!resp.ok) {
+            alert((data && data.detail) ? data.detail : '保存表格失败');
+            return;
+          }
+          APP_STATE.refCurves = data.ref_curves || [];
+          APP_STATE.refTables = data.ref_tables || [];
+          if (APP_STATE.currentRefTableIdx === null) {
+            APP_STATE.currentRefTableIdx = APP_STATE.refTables.length - 1;
+          }
+          if (APP_STATE.currentRefTableIdx !== null && APP_STATE.currentRefTableIdx >= 0 && APP_STATE.currentRefTableIdx < APP_STATE.refTables.length) {
+            APP_STATE.currentRefTable = cloneRefTable(APP_STATE.refTables[APP_STATE.currentRefTableIdx]);
+          }
+          replaceHtmlAndRunScripts('main-curve-wrap', data.main_curve_html || '');
+          replaceHtmlAndRunScripts('curve-content-wrap', data.curve_tab_html || '');
+          renderRefEditor();
+          renderRefList();
+          setTimeout(function() {
+            document.querySelectorAll('#tab-main .plotly-graph-div, #tab-curve .plotly-graph-div').forEach(function(div) {
+              if (typeof Plotly !== 'undefined') Plotly.Plots.resize(div);
+            });
+          }, 80);
+        });
+      }
+
+      async function addRefSampleTable() {
+        await runWithBusy('正在添加案例表格，请稍候...', async function() {
+          var resp = await fetch('{{ url_for("api_ref_curve") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'new_sample_table', active_ids: APP_STATE.activeIds }),
+          });
+          var data = await resp.json();
+          if (!resp.ok) { alert('添加案例表格失败'); return; }
+          APP_STATE.refCurves = data.ref_curves || [];
+          APP_STATE.refTables = data.ref_tables || [];
+          APP_STATE.currentRefTableIdx = APP_STATE.refTables.length - 1;
+          APP_STATE.currentRefTable = cloneRefTable(APP_STATE.refTables[APP_STATE.currentRefTableIdx]);
+          replaceHtmlAndRunScripts('main-curve-wrap', data.main_curve_html || '');
+          replaceHtmlAndRunScripts('curve-content-wrap', data.curve_tab_html || '');
+          renderRefEditor();
+          renderRefList();
+        });
+      }
+
+      async function importRefCurvesCsv(input) {
+        if (!input.files || !input.files[0]) return;
+        await runWithBusy('正在导入力值标准表，请稍候...', async function() {
+          var fd = new FormData();
+          fd.append('ref_curve_file', input.files[0]);
+          fd.append('active_ids', APP_STATE.activeIds.join(','));
+          var resp = await fetch('{{ url_for("api_ref_curve_import") }}', {
+            method: 'POST',
+            body: fd,
+          });
+          var data = await resp.json();
+          input.value = '';
+          if (!resp.ok) {
+            var msg = '导入失败，请检查 CSV 列名与格式';
+            if (data && data.detail) msg += '\n详细信息：' + data.detail;
+            alert(msg);
+            return;
+          }
+          APP_STATE.refCurves = data.ref_curves || [];
+          APP_STATE.refTables = data.ref_tables || [];
+          APP_STATE.currentRefTableIdx = APP_STATE.refTables.length ? APP_STATE.refTables.length - 1 : null;
+          APP_STATE.currentRefTable = APP_STATE.currentRefTableIdx === null ? defaultRefTable() : cloneRefTable(APP_STATE.refTables[APP_STATE.currentRefTableIdx]);
+          replaceHtmlAndRunScripts('main-curve-wrap', data.main_curve_html || '');
+          replaceHtmlAndRunScripts('curve-content-wrap', data.curve_tab_html || '');
+          renderRefList();
+          renderRefEditor();
+        });
+      }
+
+      async function deleteCurrentRefTable() {
+        if (APP_STATE.currentRefTableIdx === null) {
+          alert('当前没有已保存表格。');
+          return;
+        }
+        await runWithBusy('正在删除表格，请稍候...', async function() {
+          var resp = await fetch('{{ url_for("api_ref_curve") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete', idx: APP_STATE.currentRefTableIdx, active_ids: APP_STATE.activeIds }),
+          });
+          var data = await resp.json();
+          if (!resp.ok) { alert('删除表格失败'); return; }
+          APP_STATE.refCurves = data.ref_curves || [];
+          APP_STATE.refTables = data.ref_tables || [];
+          APP_STATE.currentRefTableIdx = APP_STATE.refTables.length ? 0 : null;
+          APP_STATE.currentRefTable = APP_STATE.currentRefTableIdx === null ? defaultRefTable() : cloneRefTable(APP_STATE.refTables[0]);
+          replaceHtmlAndRunScripts('main-curve-wrap', data.main_curve_html || '');
+          replaceHtmlAndRunScripts('curve-content-wrap', data.curve_tab_html || '');
+          renderRefList();
+          renderRefEditor();
+          setTimeout(function() {
+            document.querySelectorAll('#tab-main .plotly-graph-div, #tab-curve .plotly-graph-div').forEach(function(div) {
+              if (typeof Plotly !== 'undefined') Plotly.Plots.resize(div);
+            });
+          }, 80);
+        });
+      }
+
+      function copyTableData() {
+        var table = document.getElementById('data-table');
+        if (!table) { alert('无数据'); return; }
+        var rows = [];
+        for (var i = 0; i < table.rows.length; i++) {
+          var cells = [];
+          for (var j = 0; j < table.rows[i].cells.length; j++) {
+            cells.push(table.rows[i].cells[j].textContent.trim());
+          }
+          rows.push(cells.join('\t'));
+        }
+        navigator.clipboard.writeText(rows.join('\n'))
+          .then(function() { alert('数据已复制到剪贴板'); })
+          .catch(function() { alert('复制失败，请手动选择并复制'); });
+      }
+
+      document.querySelectorAll('input[name="plot_backend"]').forEach(function(radio) {
+        radio.addEventListener('change', function() {
+          APP_STATE.backend = radio.value;
+          var badge = document.getElementById('backend-badge');
+          if (badge) badge.textContent = '当前后端：' + (APP_STATE.backend === 'plotly' ? 'Plotly' : 'Matplotlib');
+          runWithBusy('正在切换后端并刷新图表，请稍候...', async function() {
+            await refreshAllTabs();
+          }).catch(function(){ alert('切换后端失败'); });
+        });
+      });
+
+      applyBackendLayout();
+      bindSummaryEvents();
+      bindExportBusyHandlers();
+      buildCustomFilters();
+      applySummaryFilters();
+      applyDataTableDisplay();
+      initTableScrollbars('summary-table-wrap');
+      applyPinnedFirstCol();
+      APP_STATE.currentRefTableIdx = APP_STATE.refTables.length ? 0 : null;
+      APP_STATE.currentRefTable = APP_STATE.currentRefTableIdx === null ? defaultRefTable() : cloneRefTable(APP_STATE.refTables[0]);
+      renderRefList();
+      renderRefEditor();
+      updateActionButtons();
+    </script>
+    {% endif %}
+
+    <!-- 文件夹预览：客户端计数，无关文件将在表单提交后由服务端再过滤 -->
+    <script>
+      function previewFolder(input) {
+        var mode = '{{ analysis_mode or "mts" }}';
+        var extMap = {
+          mts: ['.dpd'],
+          siqi: ['.txt'],
+          prod: ['.csv']
+        };
+        var labelMap = {
+          mts: '.dpd',
+          siqi: '.txt',
+          prod: '.csv'
+        };
+        var ALLOWED = extMap[mode] || ['.dpd'];
+        var label = labelMap[mode] || '.dpd';
+        var files = Array.from(input.files);
+        var target = files.filter(function(f) {
+          var ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase();
+          return ALLOWED.indexOf(ext) !== -1;
+        });
+        var skipped = files.length - target.length;
+        var el = document.getElementById('folder-preview');
+        if (!el) return;
+        if (files.length === 0) {
+          el.textContent = '';
+          return;
+        }
+        var msg = '共 ' + files.length + ' 个文件，可处理 ' + target.length + ' 个 (' + label + ')';
+        if (skipped > 0) msg += '，将跳过 ' + skipped + ' 个无关文件';
+        el.textContent = msg;
+        el.className = 'folder-preview' + (skipped > 0 ? ' has-skipped' : ' all-ok');
+      }
+    </script>
+  </body>
+</html>

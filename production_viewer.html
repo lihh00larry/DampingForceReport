@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>产线阻尼力 · Excel 曲线分析</title>
+<style>/*__STYLE__*/</style>
+<style>
+/* ══════════════════════════════════════════════════════════════════
+   产线阻尼力分析（production_viewer.html）· 页面样式
+   ────────────────────────────────────────────────────────────────
+   本文件由 build_production.py 内联成单文件产物：
+     第 1 个 <style> = static/styles.css（占位符 /*__STYLE__* / 注入）
+     第 2 个 <style> = 本段（页面特有）
+   ⇒ 本段不能依赖任何外部 <link>，也不加载 tokens.css，
+     因此色值全部写字面量；同时补齐 styles.css 已不再承担的
+     基础组件（页头 / 面板 / 主按钮 / badge / 提示条）。
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── 00 基础层：styles.css 现在只留页面布局，通用组件由此处补足 ── */
+body {
+  margin: 0;
+  background: #f2f5f7;
+  color: #1b2027;
+  font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+/* 链接：用 --text-link 深青绿（8.2:1）而非品牌青绿本身，长文本里不飘 */
+a { color: #0b5c52; text-decoration: none; }
+a:hover { color: #0a574e; text-decoration: underline; }
+h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+h1 { font-size: 22px; }
+h2 { font-size: 16px; }
+h3 { font-size: 14px; margin-bottom: 12px; color: #4f5963; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92em; }
+
+.app-header {
+  margin-bottom: 16px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #dde4ea;
+}
+.app-header p { margin: 4px 0 0; color: #4f5963; font-size: 13px; }
+.version-tag {
+  margin-top: 4px;
+  color: #656f7c;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+}
+.mode-switch { display: inline-block; margin-top: 6px; color: #0b5c52; font-size: 13px; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid #a9d2c9;
+  border-radius: 2px;
+  background: #e8f3f0;
+  color: #0b5c52;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.panel {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid #dde4ea;
+  border-radius: 8px;
+  background: #ffffff;
+  min-width: 0;
+}
+.alert {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #bcd2f0;
+  border-radius: 4px;
+  background: #eef4fc;
+  box-shadow: inset 3px 0 0 #164e94;
+  color: #164e94;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ── 01 布局：本页比主工具页更宽（表格列极多） ──────────────────
+   styles.css 用 width 控制内容宽，这里必须同样覆盖 width，
+   只写 max-width 不会生效（width 已经小于 1800）。 */
+.app-layout { width: min(1800px, 100% - 40px); }
+
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ── 02 控件 ────────────────────────────────────────────────────
+   :where() 零特异性，好让 td input 这类单元格规则能覆盖基础高度。 */
+button,
+select,
+input:where(:not([type=checkbox]):not([type=radio]):not([type=file])) {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #b9c3ce;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1b2027;
+  font: inherit;
+  font-size: 13px;
+}
+button { cursor: pointer; white-space: nowrap; }
+button:hover { border-color: #c6cfd8; background: #f8fafb; }
+.btn-primary {
+  border-color: #0c6b5f;
+  background: #0f7c6e;
+  color: #ffffff;
+  font-weight: 600;
+}
+.btn-primary:hover { border-color: #0a574e; background: #0c6b5f; color: #ffffff; }
+/* 禁用不叠 opacity，改用灰底灰字（否则文字对比度掉到 2:1 以下） */
+button:disabled {
+  border-color: #dde4ea;
+  background: #f0f3f6;
+  color: #909ba7;
+  cursor: not-allowed;
+}
+input[type=checkbox] { accent-color: #0f7c6e; }
+label { font-size: 13px; }
+
+.hint { margin: 6px 0; color: #656f7c; font-size: 13px; line-height: 1.6; }
+.local-agent-hint {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid #dde4ea;
+  border-radius: 4px;
+  background: #f8fafb;
+}
+
+/* ── 03 指标卡 ──────────────────────────────────────────────────── */
+.stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+.stat {
+  flex: 1;
+  min-width: 140px;
+  padding: 12px 16px;
+  border: 1px solid #dde4ea;
+  border-radius: 8px;
+  background: #ffffff;
+}
+.stat b {
+  display: block;
+  color: #1b2027;
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 04 左右分栏（产品选择 / 图表） ─────────────────────────────── */
+.split { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; }
+.parts { max-height: 560px; overflow: auto; }
+.part {
+  display: block;
+  padding: 8px 4px;
+  border-bottom: 1px solid #eaeef1;
+  overflow-wrap: anywhere;
+}
+.part small { display: block; margin: 4px 0; color: #656f7c; }
+.part button { height: 26px; padding: 0 8px; font-size: 12px; }
+.plot { height: 620px; min-width: 0; }
+
+/* ── 05 表格 ────────────────────────────────────────────────────
+   行高 32 / 表头 34 / 单元格仅左右 10px / 只用横向分隔线。 */
+.tablewrap {
+  overflow: auto;
+  max-height: 540px;
+  margin-top: 12px;
+  border: 1px solid #dde4ea;
+  border-radius: 4px;
+  background: #ffffff;
+}
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 34px;
+  background: #f0f3f6;
+  color: #4f5963;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+th, td { height: 32px; padding: 0 10px; border-bottom: 1px solid #eaeef1; vertical-align: middle; text-align: left; }
+td input {
+  width: 100px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #1b2027;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+td input:hover, td input:focus {
+  border-color: #0f7c6e;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(15, 124, 110, .2);
+}
+
+/* ── 06 语义色：判定与修订 ─────────────────────────────────────── */
+.changed, .changed input { border-color: #ecd39a; background: #fdf6e7 !important; }
+.ng { color: #9a1f18; font-weight: 600; }
+.ok { color: #10602e; font-weight: 600; }
+.invalid { color: #8a4f06; font-weight: 600; }
+
+/* ── 07 其它 ──────────────────────────────────────────────────── */
+#message { white-space: pre-wrap; }
+#warnings { max-height: 170px; overflow: auto; white-space: pre-wrap; }
+#changes td { white-space: normal; overflow-wrap: anywhere; max-width: 300px; }
+.paging { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+details { margin: 12px 0; }
+summary { cursor: pointer; color: #4f5963; font-size: 13px; font-weight: 600; }
+[hidden] { display: none !important; }
+
+/* ── 08 产品选择树 ─────────────────────────────────────────────── */
+.selection-group {
+  margin: 8px 0;
+  padding: 6px;
+  border: 1px solid #dde4ea;
+  border-radius: 4px;
+}
+.selection-group .selection-group { margin: 8px 0; background: #f8fafb; }
+.group-heading { padding: 6px 8px; border-radius: 2px; background: #f0f3f6; }
+.group-heading label { font-weight: 600; }
+.group-heading .tools { gap: 4px; margin-top: 6px; }
+.group-heading button { height: 24px; padding: 0 6px; font-size: 11px; }
+.group-heading small { color: #656f7c; }
+#parts .part { font-size: 12px; }
+.selection-tools { gap: 6px; }
+.selection-tools button { padding: 0 8px; }
+#wideTable .product-cell small { display: block; margin-top: 4px; color: #656f7c; }
+#wideTable td[data-status=NG] input { border-color: #f2c0bc; color: #9a1f18; }
+#wideTable td[data-status=INVALID] input { border-color: #ecd39a; color: #8a4f06; }
+#wideTable th.force-rebound { box-shadow: inset 0 3px 0 #0f7c6e; }
+#wideTable th.force-compression { box-shadow: inset 0 3px 0 #c9720f; }
+
+/* 三列冻结：--frozen-* 由 production_viewer.js 运行时写入，必须保留 var() */
+#wideTable { isolation: isolate; }
+#wideTable th:nth-child(-n+3),
+#wideTable td:nth-child(-n+3) {
+  position: sticky;
+  z-index: 2;
+  background: #ffffff;
+}
+#wideTable th:nth-child(-n+3) { z-index: 4; background: #f0f3f6; }
+#wideTable th:first-child, #wideTable td:first-child { left: 0; }
+#wideTable th:nth-child(2),
+#wideTable td:nth-child(2) { left: var(--frozen-product-width, 0px); min-width: 110px; }
+#wideTable th:nth-child(3),
+#wideTable td:nth-child(3) {
+  left: var(--frozen-current-left, 0px);
+  box-shadow: 3px 0 0 #dde4ea;
+}
+
+/* ── 09 响应式 ────────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+  .app-layout { width: auto; padding-left: 16px; padding-right: 16px; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .parts { max-height: 240px; }
+  .plot { height: 480px; }
+}
+@media (max-width: 900px) {
+  .split { grid-template-columns: 1fr; }
+  .parts { max-height: 240px; }
+  .plot { height: 480px; }
+  .app-layout { padding: 12px; }
+}
+@media (max-width: 767px) {
+  .stats { flex-direction: column; }
+  .paging { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<main class="app-layout">
+<header class="app-header"><h1>产线阻尼力分析 <span class="badge">本地 · 离线可用</span></h1><p>速度—阻尼力 / 多电流 / 压缩与复原 / 整件判定与修订追溯</p><div class="version-tag">__APP_VERSION__</div><a id="mainProgramLink" hidden class="mode-switch" href="/select_mode">← 返回主程序模块选择</a></header>
+<div id="message" class="alert" role="status" hidden></div>
+<section class="panel"><div class="tools">
+<button id="upload" class="btn-primary">追加 Excel（可多选）</button><input id="files" type="file" multiple accept=".xlsx" hidden>
+<button id="save">保存完整离线 HTML</button><button id="csv">导出全部标准化数据 CSV</button><button id="undo">撤销最后修改</button><button id="clear">清空本模块数据</button>
+</div><p class="hint">文件仅在本浏览器解析，不上传。原始 Excel 不覆盖。压缩力 = −|原值|；标准下限 = −|原上限|，标准上限 = −|原下限|。速度 m/s、力 N、电流 A（用户确认）。黄色表示人工修订，不把自动符号转换算作修订。重要修改请保存完整离线 HTML。</p></section>
+<div id="stats" class="stats"></div>
+<details id="speedPanel" class="panel"><summary><strong>第几速 → 实际速度匹配</strong> · 点击展开 / 折叠</summary><div class="tools" style="margin-top:14px"><label>设置零件号 <select id="speedPart"></select></label><label>设置电流组 <select id="speedGroup"></select></label><button id="undoSpeed">撤销最后速度设置</button><button id="exportSpeedConfig">导出速度配置 CSV</button><button id="importSpeedConfig">导入速度配置 CSV</button><input id="speedConfigFile" type="file" accept=".csv,text/csv" hidden><button id="saveSpeedHtml" class="btn-primary">固化速度并保存离线 HTML</button></div><p class="hint">设置按“零件号 + Group + 第几速”应用到所有文件中的同类记录，复原与压缩共用。输入非负速度（m/s）后即时生效；留空恢复暂用各自原表速度。原始表头不改写，阻尼力及其上下限、整件判定不受速度设置影响。缺少条码的记录无法按零件号配置。筛选不会改变设置范围。</p><p class="hint">配置导出包含全部零件号、Group 和档位（不受筛选影响），可在 Excel 修改“匹配速度 (m/s)”后另存为 CSV UTF-8 再导入。只更新文件中列出的档位，空速度表示恢复原表，删掉整行表示不更新该档位；未知零件号可预配置，后续导入 Excel 时自动匹配。整份文件校验通过并确认后才应用，可整次撤销。固化按钮生成包含当前全部速度配置、数据和修改记录的新 HTML，请保存并使用新文件，浏览器不能静默覆盖原文件。</p><div class="tablewrap"><table id="speedSettings"></table></div><p id="speedStatus" class="hint"></p><details><summary>速度设置操作记录</summary><div class="tablewrap"><table id="speedHistory"></table></div></details></details>
+<section class="panel"><div class="tools">
+<label>产品条码 / 文件 <input id="search" type="search" placeholder="按完整条码或关键词检索"></label>
+<label>产品系列 <select id="familyFilter"><option value="">全部系列</option></select></label>
+<label>零件号 <select id="partFilter"><option value="">全部零件号</option></select></label>
+<label>整件判定 <select id="verdict"><option value="">全部</option><option value="OK">OK 合格</option><option value="NG">NG 不合格</option><option value="INVALID">数据不完整</option></select></label>
+<label><input id="modified" type="checkbox">仅修订记录</label>
+</div><p class="hint">按完整产品条码区分零件；同条码的全部记录合并判定，任一点超限则整件 NG。整组全空视为未启用，部分缺失为数据不完整；无条码记录保留并单列，不能确认为整件合格。曲线、电流和记录筛选不改变整件判定。</p>
+<details><summary>原始表头与数据提示（按第几速匹配，原速度仅作未设置时的暂用值）</summary><div id="warnings" class="hint"></div></details>
+</section>
+<p class="hint local-agent-hint">加密 Excel：检测到 DLP 文件时会自动连接本机解密助手（127.0.0.1:5123）。请先从主程序模块选择页下载并启动 <strong>start-agent.cmd</strong>；未加密 Excel 的读取方式不变。</p>
+<div class="split"><section class="panel"><h3>产品选择 · EQ / AQ 分组</h3><div class="tools selection-tools"><label><input id="allSelected" type="checkbox">全选</label><button id="selectAll">全选</button><button id="selectNone">取消全选</button></div><p class="hint">操作作用于当前筛选结果。按条码冒号前的零件号分组，EQ / AQ 各自合并显示；不同条码仍是独立零件，不合并测量值。</p><div id="parts" class="parts"></div></section>
+<section class="panel"><div class="tools"><label>电流 <select id="current"><option value="">全部电流</option></select></label><label><input id="limits" type="checkbox" checked>标准上下限</label><label><input id="original" type="checkbox">修订前曲线</label></div><div id="chart" class="plot"></div><p class="hint">实线为当前阻尼力；虚线为上下限；红色 × 为超限；橙色菱形为修订点（含手动速度）。按第几速顺序连线，横坐标采用匹配速度，未设置时暂用原表速度，可能出现折返。修订前力值曲线也使用当前匹配速度。悬停可对照原速度和设置速度。</p></section></div>
+<section class="panel"><h3>产品—电流—阻尼力数据表</h3><div class="tools"><label><input id="tableSelected" type="checkbox">仅显示已选记录</label><button id="exportTable" class="btn-primary">导出当前数据表 CSV（全部页）</button></div><p class="hint">每行对应一个产品的一组电流。列顺序：产品、整件判定、电流（前三列冻结）、复原第1～N速、压缩第1～N速；忽略原表具体速度来合并列，表头另列匹配速度。不同零件号/Group 的匹配速度不同时，表头列出多个值，单元格旁显示本行实际使用速度。“—”表示没有该档位；空输入为缺失值。CSV 保留全部筛选页、每个档位的具体匹配速度/来源和修改位置。</p><div class="tablewrap"><table id="wideTable"></table></div><div class="paging"><button id="prevTable">上一页</button><span id="tablePage"></span><button id="nextTable">下一页</button></div></section>
+<section class="panel"><h3>单条记录 · 上下限及详细编辑</h3><label>当前记录 <select id="record"></select></label><p id="recordInfo" class="hint"></p><div class="tablewrap"><table id="points"></table></div>
+<details><summary>全部原始字段（标准化值可编辑；鼠标悬停查看源值）</summary><p class="hint">压缩上下限已转换并交换。源判断结果只读，当前判定独立重算，保留原结果用于追溯。电流修改会影响本组全部点。</p><div class="tablewrap"><table id="raw"></table></div></details>
+<details><summary>源 Excel 原文（未转换、未修订，只读）</summary><div class="tablewrap"><table id="source"></table></div></details>
+</section>
+<section class="panel"><h3>修改记录 <span id="editCount"></span></h3><p class="hint">保留原值、标准化初值、修订后值、时间和 Excel 单元格位置。撤销也保留操作历史；完整离线 HTML 内含原表及全部修订。</p><div class="tablewrap"><table id="changes"></table></div></section>
+</main>
+<script id="productionData" type="application/json">{"__DATA__":true}</script>
+<script>/*__PLOTLY__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>
